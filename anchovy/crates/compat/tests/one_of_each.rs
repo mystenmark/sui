@@ -1448,6 +1448,8 @@ fn runnable_below_max() -> OverrideGuard {
 /// falls short of the threshold (a quorum and half the rest), and anchovy's
 /// change-epoch transaction must then name it.
 #[test]
+#[ignore = "an upgrade publishes sui's built-in framework, whose 0x2::mldsa needs a native only \
+            execution v5 has, so no upgrade to a version on v4 succeeds, in the reference either"]
 fn the_network_upgrades_with_anchovy_s_support() {
     let _runnable = runnable_below_max();
     let max = anchovy_max();
