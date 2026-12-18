@@ -1,0 +1,34 @@
+# Phase 31: the weekly rebase, onto sui main of 2026-12-18
+
+PR #31 (phase 30) merged as 54de857712. `anchovy-main` is rebased onto sui
+main of 2026-12-18 (140 upstream commits, no conflicts); protocol snapshots
+up to 142 are unchanged, so the versions anchovy runs mean what they did.
+
+## Done
+- fastcrypto at sui's revision: zkLogin V1 verifies V1 proofs only, and the
+  circuit mode is gone (#28969).
+- Execution v4 leaves the new type instantiation charge off; consensus takes
+  the post-quantum TLS settings and an authority's (unset) post-quantum key
+  (#28800); a fullnode's plaintext RPC address is `fullnode_http_address`.
+- `SharedTransactionDenyConfig` V2 (denied signature schemes, #28867): it
+  parses, votes reject it until `share_transaction_deny_config_v2`
+  (protocol 147), and its share limits count the schemes.
+- The oracle passes the input checks their epoch and writes V2 deny-config
+  cases; the vectors are regenerated, and validation and decoding match.
+- The minimal test genesis takes its protocol version's framework snapshot,
+  as sui's genesis builder does (`sui-framework-snapshot`, approved): sui
+  main's built-in framework has `0x2::mldsa`, whose native only execution
+  v5 has.
+- Validator TLS on sui-tls's provider: aws-lc-rs, X25519MLKEM768 then X25519.
+- derp updated to 0.1.1 (main 06f1991).
+
+## Found
+- `the_network_upgrades_with_anchovy_s_support` crashed: any upgrade publishes
+  sui's built-in framework, which execution v4 cannot run, so no network
+  upgrades to a v4 protocol version on sui main, in the reference either. The
+  test is ignored until execution v5.
+
+## Remaining
+- Execution v5 (protocol 143 on): needed to follow sui past 142, and to run
+  the upgrade test again.
+- The consensus transaction pool: not planned yet.
