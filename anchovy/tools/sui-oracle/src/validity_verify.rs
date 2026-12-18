@@ -57,7 +57,6 @@ fn params(config: &ProtocolConfig, chain: Chain) -> VerifyParams {
             Chain::Mainnet | Chain::Testnet => ZkLoginEnv::Prod,
             Chain::Unknown => ZkLoginEnv::Test,
         },
-        config.zklogin_circuit_mode(),
         config.verify_legacy_zklogin_address(),
         config.accept_zklogin_in_multisig(),
         config.accept_passkey_in_multisig(),

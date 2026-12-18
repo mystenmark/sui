@@ -35,6 +35,8 @@ fn authority(member: &Member) -> Authority {
         authority_name: AuthorityName::new(member.name.to_vec()),
         protocol_key: ProtocolPublicKey::new(public(&member.consensus_key)),
         network_key: NetworkPublicKey::new(public(&member.network_key)),
+        // As the reference's committee: no post-quantum network keys yet.
+        pq_network_key: None,
     }
 }
 

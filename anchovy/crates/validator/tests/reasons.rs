@@ -294,7 +294,6 @@ fn signatures_are_rejected_with_the_reference_s_reasons() {
             .map(|s| s.parse::<OIDCProvider>().unwrap())
             .collect(),
         ZkLoginEnv::Test,
-        config.zklogin_circuit_mode(),
         config.verify_legacy_zklogin_address(),
         config.accept_zklogin_in_multisig(),
         config.accept_passkey_in_multisig(),

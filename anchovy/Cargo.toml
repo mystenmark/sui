@@ -73,7 +73,7 @@ sui-adapter = { path = "../sui-execution/historical-versions/v4/sui-adapter", pa
 better_any = "0.1.1"
 smallvec = "1.10.0"
 rand = "0.8.5"
-fastcrypto-vdf = { git = "https://github.com/MystenLabs/fastcrypto", rev = "a58b2984d6ac827b40c48fc0f2478a46569b5b17", features = ["experimental"] }
+fastcrypto-vdf = { git = "https://github.com/MystenLabs/fastcrypto", rev = "de6b9c0a6b6a7c861834256799b4d66c102612a1", features = ["experimental"] }
 prometheus = "0.14"
 aggregator = { path = "crates/aggregator" }
 arena = { path = "crates/arena" }
@@ -119,16 +119,16 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["a
 bs58 = "0.5"
 # Crypto is fastcrypto's (PRD), at sui's revision; base64ct and roaring at
 # the versions sui decodes signatures with.
-fastcrypto = { git = "https://github.com/MystenLabs/fastcrypto", rev = "a58b2984d6ac827b40c48fc0f2478a46569b5b17" }
+fastcrypto = { git = "https://github.com/MystenLabs/fastcrypto", rev = "de6b9c0a6b6a7c861834256799b4d66c102612a1" }
 # The Ed25519 fastcrypto wraps, at its version: batch verification with an RNG of
 # our choosing.
 ed25519-consensus = "=2.1.0"
 base64ct = { version = "=1.8.0", features = ["alloc"] }
 # The random beacon's DKG and threshold signatures.
-fastcrypto-threshold = { git = "https://github.com/MystenLabs/fastcrypto", rev = "a58b2984d6ac827b40c48fc0f2478a46569b5b17" }
-fastcrypto-zkp = { git = "https://github.com/MystenLabs/fastcrypto", rev = "a58b2984d6ac827b40c48fc0f2478a46569b5b17", package = "fastcrypto-zkp" }
+fastcrypto-threshold = { git = "https://github.com/MystenLabs/fastcrypto", rev = "de6b9c0a6b6a7c861834256799b4d66c102612a1" }
+fastcrypto-zkp = { git = "https://github.com/MystenLabs/fastcrypto", rev = "de6b9c0a6b6a7c861834256799b4d66c102612a1", package = "fastcrypto-zkp" }
 # ML-DSA-65 account signatures, with the assembly backends sui-types enables.
-fastcrypto-pq = { git = "https://github.com/MystenLabs/fastcrypto", rev = "a58b2984d6ac827b40c48fc0f2478a46569b5b17", features = ["native"] }
+fastcrypto-pq = { git = "https://github.com/MystenLabs/fastcrypto", rev = "de6b9c0a6b6a7c861834256799b4d66c102612a1", features = ["native"] }
 roaring = "=0.11.4"
 # The map type fastcrypto-zkp takes JWKs in.
 imbl = "7"

@@ -2088,7 +2088,7 @@ fn composite_workload(stalls: bool, full: bool) {
     // the epoch its observer last read and the next, and it reads every 60 s.
     let mut network = Network::with_epoch_duration(Some(61_000));
     let config = FullnodeConfigBuilder::new().build(&mut OsRng, &network.config);
-    let rpc_url = format!("http://{}", config.json_rpc_address);
+    let rpc_url = format!("http://{}", config.fullnode_http_address());
     let full_node = sui_swarm::memory::Node::new(config);
     network.runtime.block_on(full_node.start()).unwrap();
     // Its RPC answers once it has indexed a checkpoint.

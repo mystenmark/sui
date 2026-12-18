@@ -21,7 +21,7 @@ use fastcrypto_pq::mldsa65::{MLDSA65PublicKey, MLDSA65Signature};
 use fastcrypto_zkp::bn254::zk_login::OIDCProvider;
 /// The JWK types a [`Verifier`] is built from.
 pub use fastcrypto_zkp::bn254::zk_login::{JWK, JwkId};
-use fastcrypto_zkp::bn254::zk_login_api::{ZkLoginCircuitMode, ZkLoginEnv};
+use fastcrypto_zkp::bn254::zk_login_api::ZkLoginEnv;
 use messages::base::SuiAddress;
 use messages::signature::{CompressedSignature, MultiSig, PublicKey};
 use messages::transaction::{SenderSignedData, TransactionKind, TxState};
@@ -38,7 +38,6 @@ pub struct Verifier {
     jwks: imbl::HashMap<JwkId, JWK>,
     supported_providers: Vec<OIDCProvider>,
     zk_login_env: ZkLoginEnv,
-    circuit_mode: ZkLoginCircuitMode,
     verify_legacy_zklogin_address: bool,
     accept_zklogin_in_multisig: bool,
     accept_passkey_in_multisig: bool,
@@ -69,12 +68,6 @@ impl Verifier {
             zk_login_env: match chain {
                 Chain::Mainnet | Chain::Testnet => ZkLoginEnv::Prod,
                 Chain::Unknown => ZkLoginEnv::Test,
-            },
-            circuit_mode: match config.zklogin_circuit_mode() {
-                0 => ZkLoginCircuitMode::V1Only,
-                1 => ZkLoginCircuitMode::Both,
-                2 => ZkLoginCircuitMode::V2Only,
-                mode => panic!("unknown zkLogin circuit mode {mode}"),
             },
             verify_legacy_zklogin_address: config.verify_legacy_zklogin_address(),
             accept_zklogin_in_multisig: config.accept_zklogin_in_multisig(),
@@ -842,13 +835,12 @@ fn verify_zklogin(
     let mut extended_pk = Vec::with_capacity(34);
     extended_pk.push(zk.user_signature[0]);
     extended_pk.extend_from_slice(&zk.user_signature[65..]);
-    fastcrypto_zkp::bn254::zk_login_api::verify_zk_login(
+    fastcrypto_zkp::bn254::zk_login_api::verify_zk_login_v1(
         &zk.inputs,
         zk.max_epoch,
         &extended_pk,
         &verifier.jwks,
         &verifier.zk_login_env,
-        verifier.circuit_mode,
     )
     .map_err(|e| invalid(format!("Signature is not valid: {e}")))
 }
