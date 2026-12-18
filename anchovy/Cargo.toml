@@ -47,6 +47,7 @@ mysten-metrics = { path = "../crates/mysten-metrics" }
 consensus-config = { path = "../consensus/config" }
 sui-execution = { path = "../sui-execution" }
 sui-framework = { path = "../crates/sui-framework" }
+sui-framework-snapshot = { path = "../crates/sui-framework-snapshot" }
 sui-protocol-config = { path = "../crates/sui-protocol-config" }
 sui-move-build = { path = "../crates/sui-move-build" }
 sui-types = { path = "../crates/sui-types" }

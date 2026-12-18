@@ -2951,6 +2951,7 @@ dependencies = [
  "store",
  "sui-execution",
  "sui-framework",
+ "sui-framework-snapshot",
  "sui-move-build",
  "sui-protocol-config",
  "sui-types",
