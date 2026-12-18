@@ -54,8 +54,8 @@ impl NetworkKey {
         }
     }
 
-    /// PKCS#8 v1, the only form ring accepts: a fixed prefix, then the
-    /// secret (RFC 8410).
+    /// PKCS#8 v1, which ring and aws-lc-rs both accept: a fixed prefix,
+    /// then the secret (RFC 8410).
     fn pkcs8(&self) -> PrivatePkcs8KeyDer<'static> {
         const PREFIX: [u8; 16] = [
             0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22,
@@ -95,14 +95,23 @@ impl NetworkKey {
     }
 }
 
+/// `sui-tls`'s provider: X25519MLKEM768, and X25519 for a peer without it,
+/// which ring lacks; no other group, so a peer offering X25519 connects
+/// without a retry.
+pub fn provider() -> Arc<rustls::crypto::CryptoProvider> {
+    use rustls::crypto::aws_lc_rs::{default_provider, kx_group};
+    let mut provider = default_provider();
+    provider.kx_groups = vec![kx_group::X25519MLKEM768, kx_group::X25519];
+    Arc::new(provider)
+}
+
 pub fn server_config(key: &NetworkKey) -> ServerConfig {
-    let mut config =
-        ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-            .with_protocol_versions(&[&rustls::version::TLS13])
-            .expect("ring supports TLS 1.3")
-            .with_no_client_auth()
-            .with_single_cert(vec![key.certificate()], PrivateKeyDer::Pkcs8(key.pkcs8()))
-            .expect("the certificate is over this key");
+    let mut config = ServerConfig::builder_with_provider(provider())
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .expect("aws-lc-rs supports TLS 1.3")
+        .with_no_client_auth()
+        .with_single_cert(vec![key.certificate()], PrivateKeyDer::Pkcs8(key.pkcs8()))
+        .expect("the certificate is over this key");
     config.alpn_protocols = vec![b"h2".to_vec()];
     config
 }
