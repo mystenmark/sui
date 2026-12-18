@@ -43,6 +43,8 @@ use sui_types::{
 };
 
 const RGP: u64 = 1000;
+/// The epoch every case is checked in, as its context line states.
+const EPOCH: u64 = 0;
 const BUDGET: u64 = 50_000_000;
 const SUI: u64 = 1_000_000_000;
 
@@ -194,6 +196,7 @@ fn verdict(store: &Store, config: &ProtocolConfig, tx: &TransactionData) -> (Str
         let checked = sui_transaction_checks::check_transaction_input(
             config,
             RGP,
+            EPOCH,
             tx,
             inputs,
             &received,
@@ -685,7 +688,7 @@ pub fn vectors() -> Vec<u8> {
     let mut store = Store::default();
     let w = world(&mut store);
     let mut out = String::new();
-    writeln!(out, "context {} {RGP} 0", version.as_u64()).unwrap();
+    writeln!(out, "context {} {RGP} {EPOCH}", version.as_u64()).unwrap();
     let mut ids: Vec<_> = store.versions.keys().copied().collect();
     ids.sort();
     for id in ids {

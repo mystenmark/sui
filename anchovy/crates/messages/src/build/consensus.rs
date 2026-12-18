@@ -94,7 +94,7 @@ pub struct PlainTransactionWithClaims {
 /// check.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 // The reference's layout.
-pub struct TransactionDenyRules {
+pub struct TransactionDenyRulesV1 {
     pub object_deny_list: Vec<ObjectId>,
     pub package_deny_list: Vec<ObjectId>,
     pub address_deny_list: Vec<SuiAddress>,
@@ -108,8 +108,33 @@ pub struct TransactionDenyRules {
     pub zklogin_disabled_providers: Vec<String>,
 }
 
+/// `TransactionDenyRulesV1` and the denied signature schemes' flags.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+// The reference's layout.
+pub struct TransactionDenyRules {
+    pub object_deny_list: Vec<ObjectId>,
+    pub package_deny_list: Vec<ObjectId>,
+    pub address_deny_list: Vec<SuiAddress>,
+    pub package_publish_disabled: bool,
+    pub package_upgrade_disabled: bool,
+    pub shared_object_disabled: bool,
+    pub user_transaction_disabled: bool,
+    pub gasless_disabled: bool,
+    pub receiving_objects_disabled: bool,
+    pub zklogin_sig_disabled: bool,
+    pub zklogin_disabled_providers: Vec<String>,
+    pub denied_signature_schemes: Vec<u8>,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct SharedTransactionDenyConfigV1 {
+    pub authority: AuthorityPublicKeyBytes,
+    pub generation: u64,
+    pub rules: Option<TransactionDenyRulesV1>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SharedTransactionDenyConfigV2 {
     pub authority: AuthorityPublicKeyBytes,
     pub generation: u64,
     pub rules: Option<TransactionDenyRules>,
@@ -118,6 +143,7 @@ pub struct SharedTransactionDenyConfigV1 {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub enum SharedTransactionDenyConfig {
     V1(SharedTransactionDenyConfigV1),
+    V2(SharedTransactionDenyConfigV2),
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -289,9 +315,9 @@ impl From<&view::PlainTransactionWithClaims<'_>> for PlainTransactionWithClaims 
     }
 }
 
-impl From<&view::TransactionDenyRules<'_>> for TransactionDenyRules {
+impl From<&view::TransactionDenyRules<'_>> for TransactionDenyRulesV1 {
     fn from(v: &view::TransactionDenyRules<'_>) -> Self {
-        TransactionDenyRules {
+        TransactionDenyRulesV1 {
             object_deny_list: v.object_deny_list.iter().map(ObjectId::from).collect(),
             package_deny_list: v.package_deny_list.iter().map(ObjectId::from).collect(),
             address_deny_list: v.address_deny_list.iter().map(SuiAddress::from).collect(),
@@ -311,13 +337,54 @@ impl From<&view::TransactionDenyRules<'_>> for TransactionDenyRules {
     }
 }
 
+impl From<&view::TransactionDenyRules<'_>> for TransactionDenyRules {
+    fn from(v: &view::TransactionDenyRules<'_>) -> Self {
+        let TransactionDenyRulesV1 {
+            object_deny_list,
+            package_deny_list,
+            address_deny_list,
+            package_publish_disabled,
+            package_upgrade_disabled,
+            shared_object_disabled,
+            user_transaction_disabled,
+            gasless_disabled,
+            receiving_objects_disabled,
+            zklogin_sig_disabled,
+            zklogin_disabled_providers,
+        } = TransactionDenyRulesV1::from(v);
+        TransactionDenyRules {
+            object_deny_list,
+            package_deny_list,
+            address_deny_list,
+            package_publish_disabled,
+            package_upgrade_disabled,
+            shared_object_disabled,
+            user_transaction_disabled,
+            gasless_disabled,
+            receiving_objects_disabled,
+            zklogin_sig_disabled,
+            zklogin_disabled_providers,
+            denied_signature_schemes: v.denied_signature_schemes.to_vec(),
+        }
+    }
+}
+
 impl From<&view::SharedTransactionDenyConfig<'_>> for SharedTransactionDenyConfig {
     fn from(v: &view::SharedTransactionDenyConfig<'_>) -> Self {
-        SharedTransactionDenyConfig::V1(SharedTransactionDenyConfigV1 {
-            authority: AuthorityPublicKeyBytes::from(v.authority),
-            generation: v.generation,
-            rules: v.rules.as_ref().map(TransactionDenyRules::from),
-        })
+        let authority = AuthorityPublicKeyBytes::from(v.authority);
+        if v.version == 2 {
+            SharedTransactionDenyConfig::V2(SharedTransactionDenyConfigV2 {
+                authority,
+                generation: v.generation,
+                rules: v.rules.as_ref().map(TransactionDenyRules::from),
+            })
+        } else {
+            SharedTransactionDenyConfig::V1(SharedTransactionDenyConfigV1 {
+                authority,
+                generation: v.generation,
+                rules: v.rules.as_ref().map(TransactionDenyRulesV1::from),
+            })
+        }
     }
 }
 

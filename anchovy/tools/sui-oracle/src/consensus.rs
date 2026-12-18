@@ -43,7 +43,7 @@ use sui_types::messages_checkpoint::{
 use sui_types::messages_consensus::{
     AuthorityCapabilitiesV1, AuthorityCapabilitiesV2, ConsensusTransaction,
     ConsensusTransactionKind, ExecutionTimeObservation, SharedTransactionDenyConfig,
-    SharedTransactionDenyConfigV1,
+    SharedTransactionDenyConfigV1, SharedTransactionDenyConfigV2,
 };
 use sui_types::supported_protocol_versions::{
     ProtocolVersion, SupportedProtocolVersions, SupportedProtocolVersionsWithHashes,
@@ -52,7 +52,7 @@ use sui_types::transaction::{
     CertifiedTransaction, PlainTransactionWithClaims, Transaction, TransactionClaim,
     TransactionData,
 };
-use sui_types::transaction_deny_rules::TransactionDenyRules;
+use sui_types::transaction_deny_rules::{TransactionDenyRules, TransactionDenyRulesV1};
 use sui_types::type_input::{StructInput, TypeInput};
 
 use crate::validity::Spec;
@@ -196,8 +196,8 @@ fn object_ref(i: u8) -> sui_types::base_types::ObjectRef {
     )
 }
 
-fn deny_rules() -> TransactionDenyRules {
-    TransactionDenyRules {
+fn deny_rules() -> TransactionDenyRulesV1 {
+    TransactionDenyRulesV1 {
         object_deny_list: BTreeSet::from([ObjectID::new([0x11; 32]), ObjectID::new([0x22; 32])]),
         package_deny_list: BTreeSet::from([ObjectID::new([0x33; 32])]),
         address_deny_list: BTreeSet::from([SuiAddress::from(ObjectID::new([0x44; 32]))]),
@@ -212,7 +212,29 @@ fn deny_rules() -> TransactionDenyRules {
     }
 }
 
-fn deny_config(authority: AuthorityName, rules: Option<TransactionDenyRules>) -> Vec<u8> {
+/// `deny_rules`, as V2's rules, denying two signature schemes.
+fn deny_rules_v2() -> TransactionDenyRules {
+    let mut rules = TransactionDenyRules::from(deny_rules());
+    rules.denied_signature_schemes = BTreeSet::from([
+        sui_types::crypto::SignatureScheme::Secp256r1.into(),
+        sui_types::crypto::SignatureScheme::ZkLoginAuthenticator.into(),
+    ]);
+    rules
+}
+
+fn deny_config_v2(authority: AuthorityName, rules: Option<TransactionDenyRules>) -> Vec<u8> {
+    tx(ConsensusTransactionKind::UpdateTransactionDenyConfig(
+        Box::new(SharedTransactionDenyConfig::V2(
+            SharedTransactionDenyConfigV2 {
+                authority,
+                generation: 1_700_000_000_456,
+                rules,
+            },
+        )),
+    ))
+}
+
+fn deny_config(authority: AuthorityName, rules: Option<TransactionDenyRulesV1>) -> Vec<u8> {
     tx(ConsensusTransactionKind::UpdateTransactionDenyConfig(
         Box::new(SharedTransactionDenyConfig::V1(
             SharedTransactionDenyConfigV1 {
@@ -481,7 +503,17 @@ fn valid(f: &Fixture) -> Vec<(String, Vec<u8>, bool)> {
     );
     add(
         "deny_config_default_rules",
-        deny_config(f.name(3), Some(TransactionDenyRules::default())),
+        deny_config(f.name(3), Some(TransactionDenyRulesV1::default())),
+        true,
+    );
+    add(
+        "deny_config_v2_rules",
+        deny_config_v2(f.name(0), Some(deny_rules_v2())),
+        true,
+    );
+    add(
+        "deny_config_v2_withdraw",
+        deny_config_v2(f.name(1), None),
         true,
     );
     out

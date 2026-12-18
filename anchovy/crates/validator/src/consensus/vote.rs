@@ -451,8 +451,13 @@ fn validate_transactions(
                         "UpdateTransactionDenyConfig is not supported by the protocol version",
                     );
                 }
+                if update.version == 2 && !config.share_transaction_deny_config_v2() {
+                    return invalid(
+                        "SharedTransactionDenyConfig::V2 is not supported by the protocol version",
+                    );
+                }
                 if let Some(rules) = &update.rules
-                    && let Err(e) = check_share_limits(rules, bump)
+                    && let Err(e) = check_share_limits(rules, update.version == 2, bump)
                 {
                     return invalid(&e);
                 }
@@ -478,10 +483,15 @@ fn is_allowed_proposer(expiration: &TransactionExpiration<'_>, proposer: u32, ep
     }
 }
 
-/// `TransactionDenyRules::check_share_limits`, over the rules as the
-/// reference holds them: its lists are sets, so repeats count once, in the
-/// entry count and in the encoded size alike.
-fn check_share_limits(rules: &TransactionDenyRules<'_>, bump: &Bump) -> Result<(), String> {
+/// `TransactionDenyRules::check_share_limits` for V2 rules, and
+/// `TransactionDenyRulesV1::check_share_limits` otherwise, over the rules as
+/// the reference holds them: its lists are sets, so repeats count once, in
+/// the entry count and in the encoded size alike.
+fn check_share_limits(
+    rules: &TransactionDenyRules<'_>,
+    update_is_v2: bool,
+    bump: &Bump,
+) -> Result<(), String> {
     fn distinct<'b, T: Ord + Copy>(items: &[T], bump: &'b Bump) -> containers::Vec<'b, T> {
         let mut sorted = containers::Vec::with_capacity_in(items.len(), bump);
         sorted.extend_from_slice(items);
@@ -497,8 +507,11 @@ fn check_share_limits(rules: &TransactionDenyRules<'_>, bump: &Bump) -> Result<(
     let packages = distinct(rules.package_deny_list, bump);
     let addresses = distinct(rules.address_deny_list, bump);
     let providers = distinct(rules.zklogin_disabled_providers, bump);
+    // Empty in V1, whose size and count are those of its own encoding.
+    let schemes = distinct(rules.denied_signature_schemes, bump);
 
-    let entries = objects.len() + packages.len() + addresses.len() + providers.len();
+    let entries =
+        objects.len() + packages.len() + addresses.len() + providers.len() + schemes.len();
     if entries > MAX_SHARE_ENTRIES {
         return Err(format!(
             "rules entry count {entries} exceeds limit ({MAX_SHARE_ENTRIES})"
@@ -522,7 +535,12 @@ fn check_share_limits(rules: &TransactionDenyRules<'_>, bump: &Bump) -> Result<(
         + providers
             .iter()
             .map(|p| uleb128_len(p.len()) + p.len())
-            .sum::<usize>();
+            .sum::<usize>()
+        + if update_is_v2 {
+            uleb128_len(schemes.len()) + schemes.len()
+        } else {
+            0
+        };
     if size > MAX_SHARE_SERIALIZED_BYTES {
         return Err(format!(
             "rules serialized size {size} bytes exceeds limit ({MAX_SHARE_SERIALIZED_BYTES})"
