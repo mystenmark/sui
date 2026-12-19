@@ -43,7 +43,7 @@ use sui_types::{
 };
 
 const RGP: u64 = 1000;
-/// The epoch every case is checked in, as its context line states.
+/// Every case is checked in this epoch, as its context line states.
 const EPOCH: u64 = 0;
 const BUDGET: u64 = 50_000_000;
 const SUI: u64 = 1_000_000_000;

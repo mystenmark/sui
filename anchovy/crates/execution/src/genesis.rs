@@ -7,6 +7,7 @@
 //! system state, validators or staking.
 
 use move_core_types::ident_str;
+use sui_protocol_config::ProtocolVersion;
 use sui_types::SUI_FRAMEWORK_ADDRESS;
 use sui_types::base_types::{ObjectID, SequenceNumber, SuiAddress};
 use sui_types::digests::TransactionDigest;
@@ -22,14 +23,18 @@ use crate::{Error, Reference, Result};
 pub fn objects(execution: &Reference, allocations: &[(SuiAddress, u64)]) -> Result<Vec<Object>> {
     let genesis = TransactionDigest::genesis_marker();
     // As sui's genesis builder does, genesis takes the protocol version's
-    // framework snapshot, or the built-in framework where there is none (the
-    // latest version).
-    let version = execution.protocol_config().version.as_u64();
-    let packages = sui_framework_snapshot::load_bytecode_snapshot(version).unwrap_or_else(|_| {
-        sui_framework::BuiltInFramework::iter_system_packages()
-            .cloned()
-            .collect()
-    });
+    // framework snapshot. Only the latest version may lack one, and it takes
+    // the built-in framework.
+    let version = execution.protocol_config().version;
+    let packages = match sui_framework_snapshot::load_bytecode_snapshot(version.as_u64()) {
+        Ok(packages) => packages,
+        Err(_) if version == ProtocolVersion::MAX => {
+            sui_framework::BuiltInFramework::iter_system_packages()
+                .cloned()
+                .collect()
+        }
+        Err(e) => panic!("protocol version {version:?}'s framework snapshot: {e}"),
+    };
     let mut objects: Vec<Object> = packages
         .iter()
         .map(sui_framework::SystemPackage::genesis_object)

@@ -212,7 +212,7 @@ fn deny_rules() -> TransactionDenyRulesV1 {
     }
 }
 
-/// `deny_rules`, as V2's rules, denying two signature schemes.
+/// The rules are `deny_rules` as V2's rules, which deny two signature schemes.
 fn deny_rules_v2() -> TransactionDenyRules {
     let mut rules = TransactionDenyRules::from(deny_rules());
     rules.denied_signature_schemes = BTreeSet::from([

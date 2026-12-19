@@ -95,9 +95,10 @@ impl NetworkKey {
     }
 }
 
-/// `sui-tls`'s provider: X25519MLKEM768, and X25519 for a peer without it,
-/// which ring lacks; no other group, so a peer offering X25519 connects
-/// without a retry.
+/// `provider` returns `sui-tls`'s provider, which offers X25519MLKEM768 and
+/// then X25519 for a peer without it. ring lacks X25519MLKEM768. The
+/// provider offers no other group, so a peer offering X25519 connects without
+/// a retry.
 pub fn provider() -> Arc<rustls::crypto::CryptoProvider> {
     use rustls::crypto::aws_lc_rs::{default_provider, kx_group};
     let mut provider = default_provider();

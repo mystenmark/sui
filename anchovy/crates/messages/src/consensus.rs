@@ -346,8 +346,9 @@ pub struct TransactionDenyRules<'a> {
 }
 
 impl<'a> TransactionDenyRules<'a> {
-    /// V2's rules (the reference's `TransactionDenyRules`) if `v2`, else
-    /// V1's (`TransactionDenyRulesV1`), which lack the denied schemes.
+    /// Parses V2's rules (the reference's `TransactionDenyRules`) if `v2`,
+    /// and otherwise V1's (`TransactionDenyRulesV1`), which lack the denied
+    /// schemes.
     pub fn parse<A: Alloc<'a>>(
         r: &mut Reader<'a>,
         a: &mut A,
@@ -388,9 +389,9 @@ impl<'a> TransactionDenyRules<'a> {
     }
 }
 
-/// `SharedTransactionDenyConfig`, V1 or V2, which differ only in V2's
-/// denied signature schemes. `rules` of `None` withdraws the authority's
-/// earlier recommendation.
+/// The struct is `SharedTransactionDenyConfig`, V1 or V2, which differ only
+/// in V2's denied signature schemes. `rules` of `None` withdraws the
+/// authority's earlier recommendation.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct SharedTransactionDenyConfig<'a> {
     /// The config's version, 1 or 2.
