@@ -93,7 +93,7 @@ pub struct PlainTransactionWithClaims {
 /// The reference's sets, as sequences in wire order, which it does not
 /// check.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-// The reference's layout.
+// The fields follow the reference's layout.
 pub struct TransactionDenyRulesV1 {
     pub object_deny_list: Vec<ObjectId>,
     pub package_deny_list: Vec<ObjectId>,
@@ -108,9 +108,9 @@ pub struct TransactionDenyRulesV1 {
     pub zklogin_disabled_providers: Vec<String>,
 }
 
-/// `TransactionDenyRulesV1` and the denied signature schemes' flags.
+/// V2's rules add the denied signature schemes' flags to `TransactionDenyRulesV1`.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-// The reference's layout.
+// The fields follow the reference's layout.
 pub struct TransactionDenyRules {
     pub object_deny_list: Vec<ObjectId>,
     pub package_deny_list: Vec<ObjectId>,

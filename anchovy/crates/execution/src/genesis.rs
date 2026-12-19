@@ -21,8 +21,9 @@ use crate::{Error, Reference, Result};
 /// Every genesis object, in no particular order.
 pub fn objects(execution: &Reference, allocations: &[(SuiAddress, u64)]) -> Result<Vec<Object>> {
     let genesis = TransactionDigest::genesis_marker();
-    // As sui's genesis builder: the framework of the protocol version's
-    // snapshot, or the built-in one where there is none (the latest version).
+    // As sui's genesis builder does, genesis takes the protocol version's
+    // framework snapshot, or the built-in framework where there is none (the
+    // latest version).
     let version = execution.protocol_config().version.as_u64();
     let packages = sui_framework_snapshot::load_bytecode_snapshot(version).unwrap_or_else(|_| {
         sui_framework::BuiltInFramework::iter_system_packages()

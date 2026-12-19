@@ -507,7 +507,7 @@ fn check_share_limits(
     let packages = distinct(rules.package_deny_list, bump);
     let addresses = distinct(rules.address_deny_list, bump);
     let providers = distinct(rules.zklogin_disabled_providers, bump);
-    // Empty in V1, whose size and count are those of its own encoding.
+    // V1 rules have no schemes, and their size and count are those of their own encoding.
     let schemes = distinct(rules.denied_signature_schemes, bump);
 
     let entries =

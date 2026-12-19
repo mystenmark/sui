@@ -513,7 +513,7 @@ async fn send_signatures(
     if epoch.beacon.try_push(input).is_err() {
         return Err(Status::new(StatusCode::InternalServerError));
     }
-    // Not held while waiting: the handle holds the store.
+    // The handle is not held while waiting, because it holds the store.
     drop(epoch);
     answer
         .await

@@ -341,7 +341,7 @@ pub struct TransactionDenyRules<'a> {
     pub receiving_objects_disabled: bool,
     pub zklogin_sig_disabled: bool,
     pub zklogin_disabled_providers: &'a [&'a str],
-    /// Signature scheme flags; V2's only, so empty in V1.
+    /// Signature scheme flags. Only V2 has them, so they are empty in V1.
     pub denied_signature_schemes: &'a [u8],
 }
 
@@ -393,7 +393,7 @@ impl<'a> TransactionDenyRules<'a> {
 /// earlier recommendation.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct SharedTransactionDenyConfig<'a> {
-    /// 1 or 2.
+    /// The config's version, 1 or 2.
     pub version: u64,
     pub authority: &'a AuthorityPublicKeyBytes,
     pub generation: u64,
