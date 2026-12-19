@@ -565,6 +565,50 @@ fn other_kinds_are_accepted_and_not_cached() {
     assert_eq!(node.cache.take(&reference).unwrap().len(), 1);
 }
 
+/// At anchovy's protocol versions, a V1 deny config shares and V2's
+/// invalidates the block, as `share_transaction_deny_config_v2` is off.
+#[test]
+fn only_v1_deny_configs_are_shared() {
+    use sui_types::messages_consensus::{
+        ConsensusTransactionKind, SharedTransactionDenyConfig, SharedTransactionDenyConfigV1,
+        SharedTransactionDenyConfigV2,
+    };
+    use sui_types::transaction_deny_rules::{TransactionDenyRules, TransactionDenyRulesV1};
+    let bump = containers::Bump::default();
+    let node = Node::new();
+    let tx = |config| {
+        bcs::to_bytes(&ConsensusTransaction {
+            tracking_id: [0; 8],
+            kind: ConsensusTransactionKind::UpdateTransactionDenyConfig(Box::new(config)),
+        })
+        .unwrap()
+    };
+    let v1 = tx(SharedTransactionDenyConfig::V1(
+        SharedTransactionDenyConfigV1 {
+            authority: AuthorityPublicKeyBytes::ZERO,
+            generation: 1,
+            rules: Some(TransactionDenyRulesV1::default()),
+        },
+    ));
+    let v2 = tx(SharedTransactionDenyConfig::V2(
+        SharedTransactionDenyConfigV2 {
+            authority: AuthorityPublicKeyBytes::ZERO,
+            generation: 1,
+            rules: Some(TransactionDenyRules::default()),
+        },
+    ));
+    assert_eq!(
+        node.voter().vote(block(12, vec![v1.clone()]), &bump),
+        Ok(vec![])
+    );
+    let verdict = node
+        .voter()
+        .vote(block(13, vec![v1, v2]), &bump)
+        .unwrap_err();
+    assert_eq!(verdict.index, 1, "{}", verdict.reason);
+    assert!(verdict.reason.contains("V2"), "{}", verdict.reason);
+}
+
 fn commit(
     index: u32,
     leader_round: u32,

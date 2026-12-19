@@ -483,9 +483,9 @@ fn is_allowed_proposer(expiration: &TransactionExpiration<'_>, proposer: u32, ep
     }
 }
 
-/// `TransactionDenyRules::check_share_limits` for V2 rules, and
+/// The check is `TransactionDenyRules::check_share_limits` for V2 rules and
 /// `TransactionDenyRulesV1::check_share_limits` otherwise, over the rules as
-/// the reference holds them: its lists are sets, so repeats count once, in
+/// the reference holds them. Its lists are sets, so repeats count once, in
 /// the entry count and in the encoded size alike.
 fn check_share_limits(
     rules: &TransactionDenyRules<'_>,
@@ -615,4 +615,103 @@ fn verify_immutable_object_claims(
         });
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use sui_types::transaction_deny_rules::{
+        DeniedSignatureScheme, TransactionDenyRules as Reference, TransactionDenyRulesV1,
+    };
+
+    use super::*;
+
+    /// `count` providers of the longest length, one of `pad` bytes, and
+    /// `schemes` signature schemes.
+    fn reference(count: usize, pad: usize, schemes: u8) -> Reference {
+        let mut providers: BTreeSet<String> = (0..count)
+            .map(|i| {
+                format!(
+                    "{i:0>width$}",
+                    width = Reference::MAX_ZKLOGIN_PROVIDER_LENGTH
+                )
+            })
+            .collect();
+        providers.insert("p".repeat(pad));
+        Reference {
+            zklogin_disabled_providers: providers,
+            denied_signature_schemes: (0..schemes)
+                .map(|flag| format!("unknown({flag:#04x})").parse().unwrap())
+                .collect(),
+            ..Reference::default()
+        }
+    }
+
+    /// Anchovy's verdict on `rules`, as V2's or V1's, with every scheme
+    /// listed twice.
+    fn verdict(rules: &Reference, v2: bool) -> bool {
+        let providers: Vec<&str> = rules
+            .zklogin_disabled_providers
+            .iter()
+            .map(String::as_str)
+            .collect();
+        let schemes: Vec<u8> = rules
+            .denied_signature_schemes
+            .iter()
+            .flat_map(|s: &DeniedSignatureScheme| [bcs::to_bytes(s).unwrap()[0]; 2])
+            .collect();
+        let rules = TransactionDenyRules {
+            object_deny_list: &[],
+            package_deny_list: &[],
+            address_deny_list: &[],
+            package_publish_disabled: false,
+            package_upgrade_disabled: false,
+            shared_object_disabled: false,
+            user_transaction_disabled: false,
+            gasless_disabled: false,
+            receiving_objects_disabled: false,
+            zklogin_sig_disabled: false,
+            zklogin_disabled_providers: &providers,
+            denied_signature_schemes: if v2 { &schemes } else { &[] },
+        };
+        check_share_limits(&rules, v2, &Bump::default()).is_ok()
+    }
+
+    #[test]
+    fn share_limits_match_the_reference_s_at_the_size_limit() {
+        let mut outcomes = BTreeSet::new();
+        for schemes in 0..4 {
+            for pad in 150..=256 {
+                let rules = reference(793, pad, schemes);
+                let expected = rules.check_share_limits().is_ok();
+                assert_eq!(verdict(&rules, true), expected, "V2 {pad} {schemes}");
+                outcomes.insert(expected);
+                if schemes == 0 {
+                    let v1 = TransactionDenyRulesV1 {
+                        zklogin_disabled_providers: rules.zklogin_disabled_providers.clone(),
+                        ..Default::default()
+                    };
+                    let expected = v1.check_share_limits().is_ok();
+                    assert_eq!(verdict(&rules, false), expected, "V1 {pad}");
+                }
+            }
+        }
+        assert_eq!(outcomes.len(), 2, "the cases straddle the limit");
+    }
+
+    #[test]
+    fn share_limits_count_schemes_as_entries_as_the_reference_does() {
+        let mut outcomes = BTreeSet::new();
+        for schemes in 0..4 {
+            for count in 4990..5000 {
+                let mut rules = reference(0, 1, schemes);
+                rules.zklogin_disabled_providers = (0..count).map(|i| i.to_string()).collect();
+                let expected = rules.check_share_limits().is_ok();
+                assert_eq!(verdict(&rules, true), expected, "{count} {schemes}");
+                outcomes.insert(expected);
+            }
+        }
+        assert_eq!(outcomes.len(), 2, "the cases straddle the limit");
+    }
 }
