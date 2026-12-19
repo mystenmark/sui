@@ -43,3 +43,5 @@ up to 142 are unchanged, so the versions anchovy runs mean what they did.
 - Post-quantum TLS for consensus: anchovy passes `tls_pq_auth` and
   `tls_pq_auth_only` but has no post-quantum network key. No version anchovy
   runs enables them.
+- `tools/validator-client` builds against sui main again, but it runs the
+  removed `anchovy-validator` binary; it needs porting to `anchovy-node`.
