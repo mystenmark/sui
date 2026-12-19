@@ -33,7 +33,7 @@ pub fn objects(execution: &Reference, allocations: &[(SuiAddress, u64)]) -> Resu
                 .cloned()
                 .collect()
         }
-        Err(e) => panic!("protocol version {version:?}'s framework snapshot: {e}"),
+        Err(e) => return Err(Error::FrameworkSnapshot(format!("{version:?}: {e}"))),
     };
     let mut objects: Vec<Object> = packages
         .iter()

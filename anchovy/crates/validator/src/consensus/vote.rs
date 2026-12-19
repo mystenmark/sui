@@ -627,8 +627,8 @@ mod tests {
 
     use super::*;
 
-    /// `count` providers of the longest length, one of `pad` bytes, and
-    /// `schemes` signature schemes.
+    /// The rules have `count` providers of the longest length, one of `pad`
+    /// bytes, and `schemes` signature schemes.
     fn reference(count: usize, pad: usize, schemes: u8) -> Reference {
         let mut providers: BTreeSet<String> = (0..count)
             .map(|i| {
@@ -648,8 +648,8 @@ mod tests {
         }
     }
 
-    /// Anchovy's verdict on `rules`, as V2's or V1's, with every scheme
-    /// listed twice.
+    /// `verdict` returns anchovy's verdict on `rules`, as V2's or V1's, with
+    /// every scheme listed twice.
     fn verdict(rules: &Reference, v2: bool) -> bool {
         let providers: Vec<&str> = rules
             .zklogin_disabled_providers
