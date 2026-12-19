@@ -164,8 +164,8 @@ async fn pinned_client_is_served() {
     assert_eq!(health, RawValidatorHealthResponse::default());
 }
 
-/// Older sui clients use ring's provider, which lacks X25519MLKEM768 and
-/// offers X25519 first.
+/// Older sui clients use ring's provider, which lacks X25519MLKEM768, with
+/// X25519 first, as sui-tls's tests configure it.
 #[tokio::test]
 async fn a_client_on_ring_is_served() {
     let key = NetworkKey::from_bytes([7; 32]);
@@ -173,7 +173,12 @@ async fn a_client_on_ring_is_served() {
     let addr = serve(key).await;
     // The deprecation is for lacking post-quantum groups, which is the point.
     #[allow(deprecated)]
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let mut provider = rustls::crypto::ring::default_provider();
+    {
+        use rustls::crypto::ring::kx_group;
+        provider.kx_groups = vec![kx_group::X25519, kx_group::SECP256R1, kx_group::SECP384R1];
+    }
+    let provider = Arc::new(provider);
     let channel = connect_with(addr, client_config_with(public_key, provider))
         .await
         .unwrap();
