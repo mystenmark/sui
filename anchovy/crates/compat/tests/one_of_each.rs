@@ -1119,6 +1119,12 @@ impl Anchovy {
             chain_identifier,
             keys,
         } = self.node.take().unwrap().into_perpetual();
+        // A p2p or RPC task may still hold the stopped epoch's handle, until
+        // it next runs.
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while Arc::strong_count(&store) != 1 && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(1));
+        }
         assert_eq!(
             Arc::strong_count(&store),
             1,
