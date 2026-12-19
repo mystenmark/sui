@@ -40,3 +40,6 @@ up to 142 are unchanged, so the versions anchovy runs mean what they did.
 - Execution v5 (protocol 143 on): needed to follow sui past 142, and to run
   the upgrade test again.
 - The consensus transaction pool: not planned yet.
+- Post-quantum TLS for consensus: anchovy passes `tls_pq_auth` and
+  `tls_pq_auth_only` but has no post-quantum network key. No version anchovy
+  runs enables them.
