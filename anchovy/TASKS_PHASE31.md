@@ -20,13 +20,21 @@ up to 142 are unchanged, so the versions anchovy runs mean what they did.
   main's built-in framework has `0x2::mldsa`, whose native only execution
   v5 has.
 - Validator TLS on sui-tls's provider: aws-lc-rs, X25519MLKEM768 then X25519.
-- derp updated to 0.1.1 (main 06f1991).
+- derp updated to 0.1.1 (main 06f1991). Sweep: seeds 1-24 of every compat
+  test but the ignored upgrade test (792 runs), one failure, below; after its
+  fix, seeds 1-48 of that test pass.
+- P2p: `send_signatures` and `push_signatures` no longer hold the epoch
+  handle (and so the store) across their awaits on the collector.
 
 ## Found
 - `the_network_upgrades_with_anchovy_s_support` crashed: any upgrade publishes
   sui's built-in framework, which execution v4 cannot run, so no network
   upgrades to a v4 protocol version on sui main, in the reference either. The
   test is ignored until execution v5.
+- derp seed 10 of `anchovy_resumes_alike_after_a_crash`: an anemo handler
+  (`send_signatures`, found with crabby by watching the store's count) still
+  held the stopped epoch's handle when the restart checked that the node held
+  the store alone. The restart now waits, bounded, for such tasks.
 
 ## Remaining
 - Execution v5 (protocol 143 on): needed to follow sui past 142, and to run
