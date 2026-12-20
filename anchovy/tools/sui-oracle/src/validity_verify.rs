@@ -18,7 +18,9 @@ use rand::rngs::StdRng;
 use shared_crypto::intent::{Intent, IntentMessage};
 use sui_protocol_config::{Chain, ProtocolConfig};
 use sui_types::base_types::SuiAddress;
-use sui_types::crypto::{DefaultHash, PublicKey, Signature, SuiKeyPair, get_key_pair_from_rng};
+use sui_types::crypto::{
+    DefaultHash, PublicKey, Signature, SuiKeyPair, ZkLoginPublicIdentifier, get_key_pair_from_rng,
+};
 use sui_types::multisig::{MultiSig, MultiSigPublicKey};
 use sui_types::multisig_legacy::{MultiSigLegacy, MultiSigPublicKeyLegacy};
 use sui_types::signature::{GenericSignature, VerifyParams};
@@ -65,6 +67,7 @@ fn params(config: &ProtocolConfig, chain: Chain) -> VerifyParams {
         config.validate_zklogin_public_identifier(),
     )
     .with_mldsa65_in_multisig(config.mldsa65_auth())
+    .with_secp384r1(config.secp384r1_auth())
 }
 
 pub(crate) fn verdict(bytes: &[u8], config: &ProtocolConfig, chain: Chain, epoch: u64) -> String {
@@ -129,6 +132,9 @@ pub(crate) fn cases() -> Vec<(String, Vec<u8>)> {
     let other = SuiKeyPair::Ed25519(get_key_pair_from_rng(&mut rng).1);
     let mldsa =
         SuiKeyPair::MLDSA65(fastcrypto_pq::mldsa65::MLDSA65KeyPair::from_bytes(&[12; 32]).unwrap());
+    let p384 = SuiKeyPair::Secp384r1(
+        fastcrypto::secp384r1::Secp384r1KeyPair::from_bytes(&[13; 48]).unwrap(),
+    );
 
     let mut cases: Vec<(String, Vec<u8>)> = vec![];
     let mut add = |label: &str, data: &TransactionData, sigs: &[&[u8]]| {
@@ -141,6 +147,7 @@ pub(crate) fn cases() -> Vec<(String, Vec<u8>)> {
         ("k1", &k1),
         ("r1", &r1),
         ("mldsa65", &mldsa),
+        ("secp384r1", &p384),
     ] {
         let data = from(address(key));
         let sig = sign(&data, key);
@@ -286,6 +293,32 @@ pub(crate) fn cases() -> Vec<(String, Vec<u8>)> {
             MultiSigLegacy::combine(vec![hybrid_member(&ed)], legacy_hybrid_pk).unwrap(),
         ))],
     );
+    // A Secp384r1 member, whether or not it signs, in both formats.
+    let p384_pk = MultiSigPublicKey::new(vec![p384.public(), ed.public()], vec![1, 1], 1).unwrap();
+    let p384_data = from(SuiAddress::from(&p384_pk));
+    let p384_member = |key: &SuiKeyPair| {
+        GenericSignature::Signature(Signature::new_secure(
+            &IntentMessage::new(Intent::sui_transaction(), &p384_data),
+            key,
+        ))
+    };
+    for (label, key) in [("secp384r1", &p384), ("ed25519", &ed)] {
+        let sig = MultiSig::combine(vec![p384_member(key)], p384_pk.clone()).unwrap();
+        add(
+            &format!("multisig_secp384r1_member_{label}_signs"),
+            &p384_data,
+            &[&generic(&GenericSignature::MultiSig(sig))],
+        );
+    }
+    let legacy_p384_pk =
+        MultiSigPublicKeyLegacy::new(vec![p384.public(), ed.public()], vec![1, 1], 1).unwrap();
+    add(
+        "multisig_legacy_secp384r1_member",
+        &p384_data,
+        &[&generic(&GenericSignature::MultiSigLegacy(
+            MultiSigLegacy::combine(vec![p384_member(&ed)], legacy_p384_pk).unwrap(),
+        ))],
+    );
     let legacy_pk = MultiSigPublicKeyLegacy::new(pks.clone(), vec![1, 1, 1], 2).unwrap();
     let legacy = MultiSigLegacy::combine(vec![member(&ed), member(&r1)], legacy_pk).unwrap();
     add(
@@ -394,5 +427,36 @@ pub(crate) fn cases() -> Vec<(String, Vec<u8>)> {
         &data,
         &[&zk_sig(&data, &mldsa, 10)],
     );
+    add(
+        "zklogin_secp384r1_ephemeral_key",
+        &data,
+        &[&zk_sig(&data, &p384, 10)],
+    );
+    // A zkLogin member whose ephemeral key is Secp384r1, beside an Ed25519
+    // member that signs too.
+    let zk_pk = PublicKey::ZkLogin(
+        ZkLoginPublicIdentifier::new(inputs.get_iss(), inputs.get_address_seed()).unwrap(),
+    );
+    let zk_committee = MultiSigPublicKey::new(vec![zk_pk, ed.public()], vec![1, 1], 1).unwrap();
+    let zk_multisig_data = from(SuiAddress::from(&zk_committee));
+    let zk_member = |key: &SuiKeyPair| {
+        let s = Signature::new_secure(
+            &IntentMessage::new(Intent::sui_transaction(), &zk_multisig_data),
+            key,
+        );
+        GenericSignature::ZkLoginAuthenticator(ZkLoginAuthenticator::new(inputs.clone(), 10, s))
+    };
+    for (label, key) in [("ed25519", &eph), ("secp384r1", &p384)] {
+        let ed_member = GenericSignature::Signature(Signature::new_secure(
+            &IntentMessage::new(Intent::sui_transaction(), &zk_multisig_data),
+            &ed,
+        ));
+        let sig = MultiSig::combine(vec![zk_member(key), ed_member], zk_committee.clone()).unwrap();
+        add(
+            &format!("multisig_zklogin_{label}_ephemeral_key"),
+            &zk_multisig_data,
+            &[&generic(&GenericSignature::MultiSig(sig))],
+        );
+    }
     cases
 }

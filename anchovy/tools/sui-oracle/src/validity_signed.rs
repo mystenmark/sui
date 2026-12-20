@@ -92,6 +92,11 @@ pub(crate) fn cases() -> Vec<(String, Vec<u8>)> {
         "multisig_mldsa65_member",
         "legacy_mldsa65",
         "zklogin_sig_mldsa65",
+        "simple_9_146",
+        "multisig_secp384r1",
+        "multisig_secp384r1_member",
+        "legacy_secp384r1",
+        "zklogin_sig_secp384r1",
     ] {
         add(label, signed([0, 0, 0], &tx, &[&signature(label)]));
     }
