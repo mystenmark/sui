@@ -38,7 +38,7 @@ bcs = "=0.1.6"
 # The crate behind fastcrypto's Blake2b256, at the version sui's lockfile has.
 blake2 = "=0.10.6"
 # The revision sui's typed-store uses.
-tidehunter = { git = "https://github.com/mystenlabs/tidehunter.git", rev = "f8bc93cf6a973d31fbbe6fa7c2b643ddd8e83ddf" }
+tidehunter = { git = "https://github.com/mystenlabs/tidehunter.git", rev = "5d001ceca1cfb1bd6fdf98cb8d611db11762d444" }
 tempfile = "3.20.0"
 # Sui's executor, its types and its framework, linked only by `execution`.
 consensus-core = { path = "../consensus/core" }
@@ -155,7 +155,7 @@ hyper-util = { version = "0.1", features = ["tokio"] }
 tower = { version = "0.5", features = ["util"] }
 # sui's p2p network (approved for the random beacon), at sui's revision, and
 # its codec's framing.
-anemo = { git = "https://github.com/mystenlabs/anemo.git", rev = "68adc31d4ea1f4573f08c2c75317fcb205b823de" }
+anemo = { git = "https://github.com/mystenlabs/anemo.git", rev = "2a4fce85f6e2b94d581818c3fa3a013898ae6512" }
 snap = "1.1.0"
 clap = { version = "4.5", features = ["derive"] }
 

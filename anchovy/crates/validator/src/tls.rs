@@ -54,8 +54,8 @@ impl NetworkKey {
         }
     }
 
-    /// PKCS#8 v1, which ring and aws-lc-rs both accept: a fixed prefix,
-    /// then the secret (RFC 8410).
+    /// `pkcs8` encodes the key as PKCS#8 v1, which ring and aws-lc-rs both
+    /// accept: a fixed prefix, then the secret (RFC 8410).
     fn pkcs8(&self) -> PrivatePkcs8KeyDer<'static> {
         const PREFIX: [u8; 16] = [
             0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22,
@@ -97,8 +97,8 @@ impl NetworkKey {
 
 /// `provider` returns `sui-tls`'s provider, which offers X25519MLKEM768 and
 /// then X25519 for a peer without it. ring lacks X25519MLKEM768. The
-/// provider offers no other group, so a peer offering X25519 connects without
-/// a retry.
+/// provider offers no other group, so a peer that sends an X25519 key share
+/// connects without a retry.
 pub fn provider() -> Arc<rustls::crypto::CryptoProvider> {
     use rustls::crypto::aws_lc_rs::{default_provider, kx_group};
     let mut provider = default_provider();
