@@ -551,6 +551,48 @@ fn undecodable_and_deprecated_transactions_invalidate_the_block() {
     }
 }
 
+/// Older binaries cannot decode Secp384r1, so while the flag is off a block
+/// that carries it is invalid, as a simple signature or a multisig member.
+#[test]
+fn secp384r1_invalidates_the_block_while_disabled() {
+    use sui_types::crypto::SuiKeyPair;
+    use sui_types::multisig::{MultiSig, MultiSigPublicKey};
+    use sui_types::signature::GenericSignature;
+
+    let bump = containers::Bump::default();
+    let node = Node::new();
+    assert!(!node.epoch.params.config.secp384r1_auth());
+    let p384 = SuiKeyPair::Secp384r1(get_key_pair().1);
+    let ed = SuiKeyPair::Ed25519(get_key_pair().1);
+    let data = || {
+        TransactionData::new_transfer_sui(
+            SuiAddress::random_for_testing_only(),
+            node.sender,
+            Some(SUI),
+            node.gas(),
+            BUDGET,
+            RGP,
+        )
+    };
+    let simple = Transaction::from_data_and_signer(data(), vec![&p384]);
+    let committee =
+        MultiSigPublicKey::new(vec![ed.public(), p384.public()], vec![1, 1], 1).unwrap();
+    let data = data();
+    let member =
+        Transaction::from_data_and_signer(data.clone(), vec![&ed]).tx_signatures()[0].clone();
+    let multisig = MultiSig::combine(vec![member], committee).unwrap();
+    let multisig =
+        Transaction::from_generic_sig_data(data, vec![GenericSignature::MultiSig(multisig)]);
+    for transaction in [simple, multisig] {
+        let bad = user_transaction(&bcs::to_bytes(&transaction).unwrap(), &[no_alias()]);
+        let ok = user_transaction(&node.transfer(node.gas()), &[no_alias()]);
+        let block = block(6, vec![ok, bad]);
+        let verdict = node.voter().vote(block, &bump).unwrap_err();
+        assert_eq!(verdict.index, 1, "{}", verdict.reason);
+        assert!(verdict.reason.contains("secp384r1"), "{}", verdict.reason);
+    }
+}
+
 #[test]
 fn other_kinds_are_accepted_and_not_cached() {
     let bump = containers::Bump::default();

@@ -22,6 +22,7 @@ use messages::consensus::{
 use messages::object::Owner;
 use messages::transaction::TransactionExpiration;
 use tokio::sync::oneshot;
+use validation::consensus::Decoded;
 use validation::inputs::{InputKind, input_objects};
 use waiter::{Command, WaitBatch};
 use workqueue::{Processor, Refusal, Refuse};
@@ -131,6 +132,7 @@ impl BlockVoter {
         // 1. Decode every transaction, as sui decodes it; one that does not
         //    decode invalidates the block.
         let mut decoded = containers::Vec::with_capacity_in(transactions.len(), bump);
+        let mut facts = containers::Vec::with_capacity_in(transactions.len(), bump);
         for (index, bytes) in transactions.into_iter().enumerate() {
             let undecodable = |reason: String| InvalidBlock {
                 index,
@@ -138,13 +140,14 @@ impl BlockVoter {
             };
             let transaction = Message::<ConsensusTransaction<'static>>::parse(bytes)
                 .map_err(|(e, _)| undecodable(format!("{e:?}")))?;
-            validation::consensus::decode_checks(transaction.get(), bump)
+            let fact = validation::consensus::decode_checks(transaction.get(), bump)
                 .map_err(|e| undecodable(format!("{e:?}")))?;
             decoded.push(transaction);
+            facts.push(fact);
         }
 
         // 2. The rules every honest validator applies to the block alike.
-        validate_transactions(epoch, &reference, &decoded, bump)?;
+        validate_transactions(epoch, &reference, &decoded, &facts, bump)?;
         self.route_signatures(&decoded);
 
         // 3. A vote on each user transaction; other kinds are accepted.
@@ -357,15 +360,17 @@ impl<T: Copy + PartialEq> ShortList<T> {
 
 /// `validate_transactions`: the block's transactions break no rule that
 /// makes the block invalid. Checkpoint signatures are not verified: there is
-/// no committee to verify them against yet.
+/// no committee to verify them against yet. `facts` holds what decoding
+/// found in each transaction.
 fn validate_transactions(
     epoch: &EpochState,
     block: &BlockRef,
     transactions: &[Message<ConsensusTransaction<'static>>],
+    facts: &[Decoded],
     bump: &Bump,
 ) -> Result<(), InvalidBlock> {
     let config = &epoch.params.config;
-    for (index, transaction) in transactions.iter().enumerate() {
+    for (index, (transaction, decoded)) in transactions.iter().zip(facts).enumerate() {
         let invalid = |reason: &str| {
             Err(InvalidBlock {
                 index,
@@ -419,6 +424,11 @@ fn validate_transactions(
                     if aliases.iter().any(|(i, _)| usize::from(*i) >= signatures) {
                         return invalid("UserTransactionV2 alias names a signature it lacks");
                     }
+                }
+                // Older binaries cannot decode Secp384r1 and reject the
+                // block, so until the flag is on every validator does.
+                if !config.secp384r1_auth() && decoded.uses_secp384r1 {
+                    return invalid("UserTransactionV2 uses secp384r1");
                 }
                 // Proposing a transaction from outside its allowed proposers
                 // is byzantine, so it invalidates the block.
