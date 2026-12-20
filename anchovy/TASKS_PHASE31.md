@@ -12,7 +12,7 @@ up to 142 are unchanged, so the versions anchovy runs mean what they did.
   (#28800); a fullnode's plaintext RPC address is `fullnode_http_address`.
 - `SharedTransactionDenyConfig` V2 (denied signature schemes, #28867): it
   parses, votes reject it until `share_transaction_deny_config_v2`
-  (protocol 147), and its share limits count the schemes.
+  (protocol 148), and its share limits count the schemes.
 - The oracle passes the input checks their epoch and writes V2 deny-config
   cases; the vectors are regenerated, and validation and decoding match.
 - The minimal test genesis takes its protocol version's framework snapshot,
@@ -20,6 +20,10 @@ up to 142 are unchanged, so the versions anchovy runs mean what they did.
   main's built-in framework has `0x2::mldsa`, whose native only execution
   v5 has.
 - Validator TLS on sui-tls's provider: aws-lc-rs, X25519MLKEM768 then X25519.
+- Rebase follow-ups from the final review: anemo, tidehunter and the gRPC/TLS
+  lock versions at sui's; frozen address withdrawals rejected as sui's while
+  coin regulation is off; secp384r1 decoded, then rejected with sui's errors
+  and invalidating blocks while `secp384r1_auth` is off, with oracle vectors.
 - derp updated to 0.1.1 (main 06f1991). Sweep: seeds 1-24 of every compat
   test but the ignored upgrade test (792 runs), one failure, below; after its
   fix, seeds 1-48 of that test pass.
@@ -39,6 +43,11 @@ up to 142 are unchanged, so the versions anchovy runs mean what they did.
 ## Remaining
 - Execution v5 (protocol 143 on): needed to follow sui past 142, and to run
   the upgrade test again.
+- Next phase: votes do not verify `CheckpointSignatureV2` (epoch, membership,
+  BLS) as sui's `batch_verify_checkpoints` does, so a byzantine proposer's
+  bad checkpoint signature is accepted by anchovy and rejected by sui.
+- `reject_mldsa65_in_legacy_multisig`: not implemented; reachable only once
+  `mldsa65_auth` is on (145).
 - The consensus transaction pool: not planned yet.
 - Post-quantum TLS for consensus: anchovy passes `tls_pq_auth` and
   `tls_pq_auth_only` but has no post-quantum network key. No version anchovy
