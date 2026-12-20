@@ -301,7 +301,8 @@ fn signatures_are_rejected_with_the_reference_s_reasons() {
         config.additional_multisig_checks(),
         config.validate_zklogin_public_identifier(),
     )
-    .with_mldsa65_in_multisig(config.mldsa65_auth());
+    .with_mldsa65_in_multisig(config.mldsa65_auth())
+    .with_secp384r1(config.secp384r1_auth());
     let context = epoch.context();
     let mut differences = vec![];
     let mut compared = 0;

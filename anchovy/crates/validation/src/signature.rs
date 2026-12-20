@@ -26,11 +26,14 @@ const SECP256_SIGNATURE_LEN: usize = 1 + 64 + 33;
 pub(crate) const MLDSA65_SIGNATURE_LEN: usize = 1 + MLDSA65_SIG_LEN + MLDSA65_KEY_LEN;
 pub(crate) const MLDSA65_SIG_LEN: usize = 3309;
 pub(crate) const MLDSA65_KEY_LEN: usize = 1952;
+pub(crate) const SECP384R1_SIGNATURE_LEN: usize = 1 + SECP384R1_SIG_LEN + SECP384R1_KEY_LEN;
+pub(crate) const SECP384R1_SIG_LEN: usize = 96;
+pub(crate) const SECP384R1_KEY_LEN: usize = 49;
 
 #[derive(Clone, Copy, Debug)]
 pub enum ParsedSignature<'a> {
-    /// Ed25519, Secp256k1, Secp256r1 or ML-DSA-65: `flag || signature ||
-    /// public key`.
+    /// Ed25519, Secp256k1, Secp256r1, ML-DSA-65 or Secp384r1: `flag ||
+    /// signature || public key`.
     Simple(&'a [u8]),
     MultiSig(MultiSig<'a>),
     /// The pre-2023 multisig format, converted: keys decoded, the roaring
@@ -43,7 +46,11 @@ pub enum ParsedSignature<'a> {
     },
     /// Checked, but kept as bytes: the parsed inputs own heap strings, so
     /// verification parses them again.
-    ZkLogin(&'a [u8]),
+    ZkLogin {
+        bytes: &'a [u8],
+        /// The scheme flag of the ephemeral signature.
+        ephemeral_flag: u8,
+    },
     Passkey(Passkey<'a>),
 }
 
@@ -68,7 +75,7 @@ impl ParsedSignature<'_> {
             ParsedSignature::Simple(_) => "Signature",
             ParsedSignature::MultiSig(_) => "MultiSig",
             ParsedSignature::MultiSigLegacy { .. } => "MultiSigLegacy",
-            ParsedSignature::ZkLogin(_) => "ZkLoginAuthenticator",
+            ParsedSignature::ZkLogin { .. } => "ZkLoginAuthenticator",
             ParsedSignature::Passkey(_) => "PasskeyAuthenticator",
         }
     }
@@ -90,7 +97,9 @@ pub fn parse<'a>(bytes: &'a [u8], bump: &'a Bump) -> Result<(ParsedSignature<'a>
         0 if bytes.len() == ED25519_SIGNATURE_LEN => ParsedSignature::Simple(bytes),
         1 | 2 if bytes.len() == SECP256_SIGNATURE_LEN => ParsedSignature::Simple(bytes),
         7 if bytes.len() == MLDSA65_SIGNATURE_LEN => ParsedSignature::Simple(bytes),
-        0..=2 | 7 => return Err(malformed("signature of the wrong length")),
+        // Neither the key nor the signature is checked until verification.
+        9 if bytes.len() == SECP384R1_SIGNATURE_LEN => ParsedSignature::Simple(bytes),
+        0..=2 | 7 | 9 => return Err(malformed("signature of the wrong length")),
         // The new format is tried first; anything it rejects is read as
         // the legacy one.
         3 => match multisig(&bytes[1..], bump) {
@@ -98,9 +107,15 @@ pub fn parse<'a>(bytes: &'a [u8], bump: &'a Bump) -> Result<(ParsedSignature<'a>
             None => legacy_multisig(&bytes[1..], bump)?,
         },
         5 => {
-            let len =
-                zklogin_serialized_len(&bytes[1..]).ok_or_else(|| malformed("invalid zklogin"))?;
-            return Ok((ParsedSignature::ZkLogin(bytes), 1 + len));
+            let zk = zklogin(&bytes[1..]).ok_or_else(|| malformed("invalid zklogin"))?;
+            // The reference re-serializes field elements reduced and printed
+            // canonically, so the length can differ from the wire.
+            let len = bcs::serialized_size(&zk).map_err(|_| malformed("invalid zklogin"))?;
+            let parsed = ParsedSignature::ZkLogin {
+                bytes,
+                ephemeral_flag: zk.user_signature[0],
+            };
+            return Ok((parsed, 1 + len));
         }
         6 => ParsedSignature::Passkey(
             passkey(&bytes[1..]).ok_or_else(|| malformed("invalid passkey"))?,
@@ -159,8 +174,9 @@ pub(crate) fn zklogin(body: &[u8]) -> Option<ZkLoginAuthenticator> {
     let sig_len_ok = match zk.user_signature.first() {
         Some(0) => zk.user_signature.len() == ED25519_SIGNATURE_LEN,
         Some(1 | 2) => zk.user_signature.len() == SECP256_SIGNATURE_LEN,
-        // Verification rejects it as an ephemeral key.
+        // Verification rejects these two as ephemeral keys.
         Some(7) => zk.user_signature.len() == MLDSA65_SIGNATURE_LEN,
+        Some(9) => zk.user_signature.len() == SECP384R1_SIGNATURE_LEN,
         _ => false,
     };
     if !sig_len_ok {
@@ -168,13 +184,6 @@ pub(crate) fn zklogin(body: &[u8]) -> Option<ZkLoginAuthenticator> {
     }
     zk.inputs.init().ok()?;
     Some(zk)
-}
-
-/// The length the reference re-serializes a zkLogin body to: field elements
-/// are reduced and printed canonically, so it can differ from the wire.
-fn zklogin_serialized_len(body: &[u8]) -> Option<usize> {
-    let zk = zklogin(body)?;
-    bcs::serialized_size(&zk).ok()
 }
 
 /// The fields of the client data the reference reads, with its serde
@@ -327,7 +336,7 @@ fn decode_legacy_key<'a>(encoded: &str, bump: &'a Bump) -> Option<PublicKey<'a>>
     let (&flag, key) = bytes.split_first()?;
     // The reference keeps the key as fastcrypto re-encodes it, which is
     // what the multisig's address hashes: a Secp256r1 key in SEC1's compact
-    // form comes back compressed.
+    // form comes back compressed. A Secp384r1 key parses only compressed.
     let mut canonical = [0u8; 33];
     let key: &[u8] = match flag {
         0 => {
@@ -347,6 +356,10 @@ fn decode_legacy_key<'a>(encoded: &str, bump: &'a Bump) -> Option<PublicKey<'a>>
         }
         // Any key of the length parses, and encodes as given.
         7 if key.len() == MLDSA65_KEY_LEN => key,
+        9 => {
+            fastcrypto::secp384r1::Secp384r1PublicKey::from_bytes(key).ok()?;
+            key
+        }
         _ => return None,
     };
     let copy = |key: &[u8]| -> &'a [u8] {
@@ -359,7 +372,8 @@ fn decode_legacy_key<'a>(encoded: &str, bump: &'a Bump) -> Option<PublicKey<'a>>
         1 => PublicKey::Secp256k1(copy(key).try_into().ok()?),
         2 => PublicKey::Secp256r1(copy(key).try_into().ok()?),
         6 => PublicKey::Passkey(copy(key).try_into().ok()?),
-        _ => PublicKey::MLDSA65(copy(key).try_into().ok()?),
+        7 => PublicKey::MLDSA65(copy(key).try_into().ok()?),
+        _ => PublicKey::Secp384r1(copy(key).try_into().ok()?),
     })
 }
 

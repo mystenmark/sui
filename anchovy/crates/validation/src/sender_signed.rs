@@ -39,10 +39,12 @@ pub fn validity_check<'a>(
     let config = ctx.config;
 
     for sig in signatures {
-        // Only ML-DSA-65 is gated among the simple schemes. An ML-DSA-65
-        // multisig member, signing or not, is a BCS variant older binaries
-        // cannot decode.
+        // Among the simple schemes only ML-DSA-65 and Secp384r1 are gated.
+        // An ML-DSA-65 or Secp384r1 multisig member, signing or not, is a BCS
+        // variant older binaries cannot decode.
         const MLDSA65_MULTISIG: &str = "ML-DSA-65 multisig members are not enabled on this network";
+        const SECP384R1_MULTISIG: &str =
+            "secp384r1 multisig members are not enabled on this network";
         let unsupported = match sig {
             ParsedSignature::MultiSig(_) if !config.upgraded_multisig_supported() => {
                 Some("upgraded multisig format not enabled on this network")
@@ -50,12 +52,23 @@ pub fn validity_check<'a>(
             ParsedSignature::MultiSig(m) if uses_mldsa65(m) && !config.mldsa65_auth() => {
                 Some(MLDSA65_MULTISIG)
             }
+            ParsedSignature::MultiSig(m) if uses_secp384r1(m) && !config.secp384r1_auth() => {
+                Some(SECP384R1_MULTISIG)
+            }
             ParsedSignature::MultiSigLegacy { multisig, .. }
                 if uses_mldsa65(multisig) && !config.mldsa65_auth() =>
             {
                 Some(MLDSA65_MULTISIG)
             }
-            ParsedSignature::ZkLogin(_) if !config.zklogin_auth() => {
+            // The legacy format never accepts Secp384r1.
+            ParsedSignature::MultiSigLegacy { multisig, .. } if uses_secp384r1(multisig) => {
+                Some(if config.secp384r1_auth() {
+                    "secp384r1 multisig members are not supported in the legacy multisig format"
+                } else {
+                    SECP384R1_MULTISIG
+                })
+            }
+            ParsedSignature::ZkLogin { .. } if !config.zklogin_auth() => {
                 Some("zklogin is not enabled on this network")
             }
             ParsedSignature::Passkey(_) if !config.passkey_auth() => {
@@ -66,6 +79,13 @@ pub fn validity_check<'a>(
             }
             _ => None,
         };
+        // The reference rejects a block that carries Secp384r1 while the flag
+        // is off, so the arms above and this check reject the same
+        // signatures. This covers simple and zkLogin ephemeral signatures.
+        let unsupported = unsupported.or_else(|| {
+            (signature_uses_secp384r1(sig) && !config.secp384r1_auth())
+                .then_some("secp384r1 signatures are not enabled on this network")
+        });
         if let Some(what) = unsupported {
             return Err(Error::new(UserInputError::Unsupported(what.to_owned())));
         }
@@ -114,6 +134,32 @@ fn uses_mldsa65(m: &MultiSig<'_>) -> bool {
         || m.sigs
             .iter()
             .any(|s| matches!(s, CompressedSignature::MLDSA65(_)))
+}
+
+/// `MultiSig::uses_secp384r1`: a Secp384r1 key or signature.
+pub(crate) fn uses_secp384r1(m: &MultiSig<'_>) -> bool {
+    m.multisig_pk
+        .pk_map
+        .iter()
+        .any(|(k, _)| matches!(k, PublicKey::Secp384r1(_)))
+        || m.sigs
+            .iter()
+            .any(|s| matches!(s, CompressedSignature::Secp384r1(_)))
+}
+
+/// `GenericSignature::uses_secp384r1`: what older binaries cannot decode. A
+/// zkLogin signature inside a multisig does not count, since older binaries
+/// keep it as bytes.
+pub fn signature_uses_secp384r1(sig: &ParsedSignature<'_>) -> bool {
+    match sig {
+        ParsedSignature::Simple(bytes) => bytes[0] == 9,
+        ParsedSignature::MultiSig(m) | ParsedSignature::MultiSigLegacy { multisig: m, .. } => {
+            uses_secp384r1(m)
+        }
+        ParsedSignature::ZkLogin { ephemeral_flag, .. } => *ephemeral_flag == 9,
+        // Parsing rejects a passkey whose signature is not Secp256r1.
+        ParsedSignature::Passkey(_) => false,
+    }
 }
 
 /// What the reference rejects while deserializing a user transaction that
