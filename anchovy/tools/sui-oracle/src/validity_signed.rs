@@ -155,8 +155,46 @@ pub(crate) fn cases() -> Vec<(String, Vec<u8>)> {
     let mut gasless = Spec::address_balance();
     gasless.price = 0;
     gasless.budget = 0;
-    add("gasless", signed([0, 0, 0], &gasless.build(), &[&simple]));
+    let gasless = gasless.build();
+    add("gasless", signed([0, 0, 0], &gasless, &[&simple]));
+
+    // Legacy keys sent uncompressed: the reference counts them compressed.
+    for label in ["legacy_k1_uncompressed", "legacy_r1_uncompressed"] {
+        add(label, signed([0, 0, 0], &tx, &[&signature(label)]));
+    }
+    // As many uncompressed legacy multisigs as fit each size limit once
+    // re-encoded; their wire bytes exceed it. Pure inputs under their own
+    // limit make up most of the transaction, so it has few signatures.
+    let uncompressed = signature("legacy_uncompressed_and_bitmap_trailing");
+    let large = Spec::with_inputs((0..7).map(|i| CallArg::Pure(vec![i; 16000])).collect()).build();
+    let max_tx_size = 128 * 1024;
+    add(
+        "legacy_uncompressed_at_size_limit",
+        filling(&large, &uncompressed, max_tx_size),
+    );
+    let gasless_max_tx_size = 16 * 1024;
+    add(
+        "legacy_uncompressed_at_gasless_size_limit",
+        filling(&gasless, &uncompressed, gasless_max_tx_size),
+    );
     cases
+}
+
+/// `tx` signed by the most copies of `signature` whose re-encoded size is at
+/// most `limit`.
+fn filling(tx: &TransactionData, signature: &[u8], limit: usize) -> Vec<u8> {
+    use fastcrypto::traits::ToFromBytes as _;
+    let reencoded = sui_types::signature::GenericSignature::from_bytes(signature)
+        .unwrap()
+        .as_ref()
+        .to_vec();
+    let size = |sig: &[u8], n: usize| signed([0, 0, 0], tx, &vec![sig; n]).len();
+    let mut n = 1;
+    while size(&reencoded, n + 1) <= limit {
+        n += 1;
+    }
+    assert!(size(signature, n) > limit, "the wire bytes exceed the limit");
+    signed([0, 0, 0], tx, &vec![signature; n])
 }
 
 /// The reference: decode, then `validity_check`, which returns the size.

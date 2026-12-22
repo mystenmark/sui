@@ -8,6 +8,7 @@
 use containers::Bump;
 use fastcrypto::traits::ToFromBytes;
 use messages::arena::BumpAlloc;
+use messages::fast::Writer;
 use messages::reader::Reader;
 use messages::signature::{CompressedSignature, MultiSig, MultiSigPublicKey, PublicKey};
 
@@ -40,14 +41,18 @@ pub enum ParsedSignature<'a> {
     /// bitmap reduced to the new format's `u16`.
     MultiSigLegacy {
         multisig: MultiSig<'a>,
-        /// The reference re-encodes the bitmap canonically, so the size it
-        /// counts can differ from the wire length.
-        serialized_len: usize,
+        /// The reference's re-encoding (`GenericSignature::as_ref`): the
+        /// bitmap rebuilt and the keys compressed, so it can differ from the
+        /// wire bytes.
+        canonical: &'a [u8],
     },
     /// Checked, but kept as bytes: the parsed inputs own heap strings, so
     /// verification parses them again.
     ZkLogin {
         bytes: &'a [u8],
+        /// The reference's re-encoding, with field elements reduced and
+        /// printed canonically, so it can differ from `bytes`.
+        canonical: &'a [u8],
         /// The field holds the scheme flag of the ephemeral signature.
         ephemeral_flag: u8,
     },
@@ -87,6 +92,21 @@ fn malformed(what: &str) -> Error {
     })
 }
 
+/// The bytes the reference serializes `bytes` as once it decodes them into a
+/// `GenericSignature` (its `as_ref`), which checkpoint contents hold. Only
+/// zkLogin and legacy multisig signatures re-encode differently from the
+/// wire; every other scheme keeps its bytes.
+pub fn canonical<'a>(bytes: &'a [u8], bump: &'a Bump) -> Result<&'a [u8], Error> {
+    if !matches!(bytes.first(), Some(3 | 5)) {
+        return Ok(bytes);
+    }
+    Ok(match parse(bytes, bump)?.0 {
+        ParsedSignature::MultiSigLegacy { canonical, .. }
+        | ParsedSignature::ZkLogin { canonical, .. } => canonical,
+        _ => bytes,
+    })
+}
+
 /// Parses a `GenericSignature`, returning it with the length the reference
 /// gives its re-serialization.
 pub fn parse<'a>(bytes: &'a [u8], bump: &'a Bump) -> Result<(ParsedSignature<'a>, usize), Error> {
@@ -108,14 +128,11 @@ pub fn parse<'a>(bytes: &'a [u8], bump: &'a Bump) -> Result<(ParsedSignature<'a>
         },
         5 => {
             let zk = zklogin(&bytes[1..]).ok_or_else(|| malformed("invalid zklogin"))?;
-            // The reference re-serializes field elements reduced and printed
-            // canonically, so the length can differ from the wire.
-            let len = bcs::serialized_size(&zk).map_err(|_| malformed("invalid zklogin"))?;
-            let parsed = ParsedSignature::ZkLogin {
+            ParsedSignature::ZkLogin {
                 bytes,
+                canonical: zklogin_canonical(&zk, bump)?,
                 ephemeral_flag: zk.user_signature[0],
-            };
-            return Ok((parsed, 1 + len));
+            }
         }
         6 => ParsedSignature::Passkey(
             passkey(&bytes[1..]).ok_or_else(|| malformed("invalid passkey"))?,
@@ -123,7 +140,8 @@ pub fn parse<'a>(bytes: &'a [u8], bump: &'a Bump) -> Result<(ParsedSignature<'a>
         _ => return Err(malformed("unknown signature scheme")),
     };
     let len = match parsed {
-        ParsedSignature::MultiSigLegacy { serialized_len, .. } => serialized_len,
+        ParsedSignature::MultiSigLegacy { canonical, .. }
+        | ParsedSignature::ZkLogin { canonical, .. } => canonical.len(),
         _ => bytes.len(),
     };
     Ok((parsed, len))
@@ -184,6 +202,17 @@ pub(crate) fn zklogin(body: &[u8]) -> Option<ZkLoginAuthenticator> {
     }
     zk.inputs.init().ok()?;
     Some(zk)
+}
+
+/// The flag, then the BCS of `zk` (`ZkLoginAuthenticator::as_ref`).
+fn zklogin_canonical<'a>(zk: &ZkLoginAuthenticator, bump: &'a Bump) -> Result<&'a [u8], Error> {
+    let bad = || malformed("invalid zklogin");
+    let len = bcs::serialized_size(zk).map_err(|_| bad())?;
+    let mut out = containers::Vec::with_capacity_in(1 + len, bump);
+    out.push(5);
+    out.resize(1 + len, 0);
+    bcs::serialize_into(&mut &mut out[1..], zk).map_err(|_| bad())?;
+    Ok(out.leak())
 }
 
 /// The fields of the client data the reference reads, with its serde
@@ -269,18 +298,14 @@ fn legacy_multisig<'a>(body: &'a [u8], bump: &'a Bump) -> Result<ParsedSignature
     for _ in 0..n {
         sigs.push(CompressedSignature::parse(&mut r).map_err(|_| bad())?);
     }
-    let sigs_len = r.pos() - sigs_start;
+    let sigs_wire = &body[sigs_start..r.pos()];
     let roaring_bytes = r.byte_vec().map_err(|_| bad())?;
     let n = r.seq_len(1 + 1).map_err(|_| bad())?;
     let mut pk_map = containers::Vec::with_capacity_in(n, bump);
-    let mut pk_map_len = uleb_len(n);
     for _ in 0..n {
         let encoded = r.str().map_err(|_| bad())?;
         let weight = r.u8().map_err(|_| bad())?;
         let key = decode_legacy_key(encoded, bump).ok_or_else(bad)?;
-        // The reference re-encodes the key; decoding is strict (canonical
-        // padding and trailing bits), so the encoding comes back the same.
-        pk_map_len += uleb_len(encoded.len()) + encoded.len() + 1;
         pk_map.push((key, weight));
     }
     let threshold = r.u16().map_err(|_| bad())?;
@@ -316,13 +341,64 @@ fn legacy_multisig<'a>(body: &'a [u8], bump: &'a Bump) -> Result<ParsedSignature
     {
         return Err(bad());
     }
-    let bitmap_len = canonical.serialized_size();
-    let serialized_len =
-        1 + sigs_len + uleb_len(bitmap_len) + bitmap_len + pk_map_len + size_of::<u16>();
+    let canonical = legacy_multisig_canonical(sigs_wire, &canonical, &multisig.multisig_pk, bump);
     Ok(ParsedSignature::MultiSigLegacy {
         multisig,
-        serialized_len,
+        canonical,
     })
+}
+
+/// `MultiSigLegacy::as_ref`: the flag, the signatures as they came, the
+/// rebuilt bitmap, each key as the base64 of its flag and compressed form,
+/// and the threshold.
+fn legacy_multisig_canonical<'a>(
+    sigs: &[u8],
+    bitmap: &roaring::RoaringBitmap,
+    pk: &MultiSigPublicKey<'_>,
+    bump: &'a Bump,
+) -> &'a [u8] {
+    use base64ct::Encoding as _;
+    let mut roaring_bytes = containers::Vec::with_capacity_in(bitmap.serialized_size(), bump);
+    roaring_bytes.resize(bitmap.serialized_size(), 0);
+    bitmap
+        .serialize_into(&mut &mut roaring_bytes[..])
+        .expect("the buffer has the bitmap's serialized size");
+
+    let mut w = Writer::new_in(bump, 1 + sigs.len() + 5 + roaring_bytes.len() + 512);
+    w.u8(3);
+    w.raw(sigs);
+    w.bytes(&roaring_bytes);
+    w.len_prefix(pk.pk_map.len());
+    for (key, weight) in pk.pk_map {
+        let (flag, key) = legacy_key_parts(key);
+        let mut decoded = [0u8; 1 + MLDSA65_KEY_LEN];
+        decoded[0] = flag;
+        decoded[1..=key.len()].copy_from_slice(key);
+        let mut encoded = [0u8; LEGACY_KEY_BASE64_MAX];
+        let encoded = base64ct::Base64::encode(&decoded[..=key.len()], &mut encoded)
+            .expect("the buffer fits the longest key");
+        w.str(encoded);
+        w.u8(*weight);
+    }
+    w.u16(pk.threshold);
+    w.finish_bytes()
+}
+
+/// The base64 length of the longest key and its flag.
+const LEGACY_KEY_BASE64_MAX: usize = (1 + MLDSA65_KEY_LEN).div_ceil(3) * 4;
+
+/// A legacy key's scheme flag and bytes, as `PublicKey::encode_base64`
+/// concatenates them.
+fn legacy_key_parts<'k>(key: &PublicKey<'k>) -> (u8, &'k [u8]) {
+    match *key {
+        PublicKey::Ed25519(k) => (0, k),
+        PublicKey::Secp256k1(k) => (1, k),
+        PublicKey::Secp256r1(k) => (2, k),
+        PublicKey::ZkLogin(_) => unreachable!("decoding rejects legacy zkLogin keys"),
+        PublicKey::Passkey(k) => (6, k),
+        PublicKey::MLDSA65(k) => (7, k),
+        PublicKey::Secp384r1(k) => (9, k),
+    }
 }
 
 /// `PublicKey::decode_base64`: a flag, then a key fastcrypto accepts. zkLogin
