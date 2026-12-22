@@ -29,6 +29,11 @@ up to 142 are unchanged, so the versions anchovy runs mean what they did.
   fix, seeds 1-48 of that test pass.
 - P2p: `send_signatures` and `push_signatures` no longer hold the epoch
   handle (and so the store) across their awaits on the collector.
+- Checkpoint contents hold user signatures as sui re-encodes them: zkLogin
+  (field elements printed canonically) and legacy multisig (bitmap rebuilt,
+  keys compressed). Contents built from wire bytes forked from sui's. The
+  legacy multisig size counts keys compressed, as sui does, so votes near
+  the size limits match. Oracle vectors record the re-encoding.
 
 ## Found
 - `the_network_upgrades_with_anchovy_s_support` crashed: any upgrade publishes
@@ -41,6 +46,9 @@ up to 142 are unchanged, so the versions anchovy runs mean what they did.
   the store alone. The restart now waits, bounded, for such tasks.
 
 ## Remaining
+- State sync fetch: contents whose signatures re-encode to the certified
+  digest are rejected (sui decodes and re-encodes them first). Honest peers
+  serve the certified bytes, so only a byzantine peer is refused.
 - Execution v5 (protocol 143 on): needed to follow sui past 142, and to run
   the upgrade test again.
 - Next phase: votes do not verify `CheckpointSignatureV2` (epoch, membership,
