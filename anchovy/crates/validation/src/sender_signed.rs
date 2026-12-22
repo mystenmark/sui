@@ -136,7 +136,8 @@ fn uses_mldsa65(m: &MultiSig<'_>) -> bool {
             .any(|s| matches!(s, CompressedSignature::MLDSA65(_)))
 }
 
-/// `MultiSig::uses_secp384r1`: a Secp384r1 key or signature.
+/// `uses_secp384r1` returns whether a multisig has a Secp384r1 key or
+/// signature, as `MultiSig::uses_secp384r1` does.
 pub(crate) fn uses_secp384r1(m: &MultiSig<'_>) -> bool {
     m.multisig_pk
         .pk_map
@@ -147,9 +148,10 @@ pub(crate) fn uses_secp384r1(m: &MultiSig<'_>) -> bool {
             .any(|s| matches!(s, CompressedSignature::Secp384r1(_)))
 }
 
-/// `GenericSignature::uses_secp384r1`: what older binaries cannot decode. A
-/// zkLogin signature inside a multisig does not count, since older binaries
-/// keep it as bytes.
+/// `signature_uses_secp384r1` returns whether older binaries cannot decode
+/// the signature, as `GenericSignature::uses_secp384r1` does. A zkLogin
+/// signature inside a multisig does not count, since older binaries keep it
+/// as bytes.
 pub fn signature_uses_secp384r1(sig: &ParsedSignature<'_>) -> bool {
     match sig {
         ParsedSignature::Simple(bytes) => bytes[0] == 9,

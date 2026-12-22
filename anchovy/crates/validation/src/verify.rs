@@ -45,9 +45,11 @@ pub struct Verifier {
     verify_legacy_zklogin_address: bool,
     accept_zklogin_in_multisig: bool,
     accept_passkey_in_multisig: bool,
-    /// `mldsa65_auth`, which also gates simple ML-DSA-65 signatures.
+    /// The field is `mldsa65_auth`, which also gates simple ML-DSA-65
+    /// signatures.
     accept_mldsa65_in_multisig: bool,
-    /// `secp384r1_auth`, which gates simple signatures and multisig members.
+    /// The field is `secp384r1_auth`, which gates simple signatures and
+    /// multisig members.
     accept_secp384r1: bool,
     zklogin_max_epoch_upper_bound_delta: Option<u64>,
     additional_multisig_checks: bool,

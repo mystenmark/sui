@@ -23,11 +23,12 @@ fn malformed(what: &str) -> Error {
     })
 }
 
-/// What block validation needs from a transaction that decodes.
+/// `Decoded` holds what block validation needs from a transaction that
+/// decodes.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Decoded {
-    /// Whether a `UserTransactionV2` has a signature that uses Secp384r1
-    /// (`GenericSignature::uses_secp384r1`).
+    /// The field says whether a `UserTransactionV2` has a signature that uses
+    /// Secp384r1 (`GenericSignature::uses_secp384r1`).
     pub uses_secp384r1: bool,
 }
 

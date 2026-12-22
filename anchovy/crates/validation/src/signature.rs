@@ -32,8 +32,8 @@ pub(crate) const SECP384R1_KEY_LEN: usize = 49;
 
 #[derive(Clone, Copy, Debug)]
 pub enum ParsedSignature<'a> {
-    /// Ed25519, Secp256k1, Secp256r1, ML-DSA-65 or Secp384r1: `flag ||
-    /// signature || public key`.
+    /// The signature is Ed25519, Secp256k1, Secp256r1, ML-DSA-65 or
+    /// Secp384r1, encoded as `flag || signature || public key`.
     Simple(&'a [u8]),
     MultiSig(MultiSig<'a>),
     /// The pre-2023 multisig format, converted: keys decoded, the roaring
@@ -48,7 +48,7 @@ pub enum ParsedSignature<'a> {
     /// verification parses them again.
     ZkLogin {
         bytes: &'a [u8],
-        /// The scheme flag of the ephemeral signature.
+        /// The field holds the scheme flag of the ephemeral signature.
         ephemeral_flag: u8,
     },
     Passkey(Passkey<'a>),
