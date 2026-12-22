@@ -1486,6 +1486,7 @@ dependencies = [
  "sui-types",
  "tempfile",
  "tokio",
+ "validation",
  "validator",
  "waiter",
  "workqueue",

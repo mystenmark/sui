@@ -41,17 +41,19 @@ pub struct Contents {
 /// are `effects`, and whose transactions, aligned with them, are
 /// `transactions`, with temporaries in `bump`.
 ///
-/// Each user signature is recorded with the alias version its submitter's
-/// V2 claim names, and with none where there is no claim.
+/// Each user signature is recorded as the reference re-encodes it, with the
+/// alias version its submitter's V2 claim names, and with none where there
+/// is no claim.
 ///
 /// # Panics
 /// On effects that do not parse or are V1, which this validator's executor
-/// never produces, or on `transactions` not aligned with `effects`.
-pub fn build(
+/// never produces, on `transactions` not aligned with `effects`, or on a
+/// user signature that does not parse, which validation rejected.
+pub fn build<'b>(
     config: &ProtocolConfig,
     effects: &[ExecutedEffects],
-    transactions: &[SenderSignedData<'_>],
-    bump: &Bump,
+    transactions: &'b [SenderSignedData<'_>],
+    bump: &'b Bump,
 ) -> Contents {
     assert_eq!(
         effects.len(),
@@ -96,11 +98,13 @@ pub fn build(
         })
         .collect();
 
+    let mut listed = containers::Vec::with_capacity_in(transactions.len(), bump);
+    listed.extend(transactions.iter().map(|t| listed_signatures(t, bump)));
+
     let built = if config.address_aliases() {
         let mut contents = messages::fast::ContentsBuilder::new_in(bump, effects.len());
         // The lengths are asserted equal above.
-        for (executed, transaction) in effects.iter().zip(transactions) {
-            let listed = listed_signatures(transaction);
+        for (executed, listed) in effects.iter().zip(&listed) {
             let mut signatures =
                 containers::Vec::<UserSignature<'_>>::with_capacity_in(listed.len(), bump);
             // As the reference's `process_user_signatures`. Voting checked
@@ -109,15 +113,15 @@ pub fn build(
                 Some(claim) if config.fix_checkpoint_signature_mapping() => signatures.extend(
                     claim
                         .iter()
-                        .map(|&(i, version)| (listed[usize::from(i)].0, version)),
+                        .map(|&(i, version)| (listed[usize::from(i)], version)),
                 ),
                 Some(claim) => signatures.extend(
                     listed
                         .iter()
                         .zip(claim)
-                        .map(|(s, &(_, version))| (s.0, version)),
+                        .map(|(&s, &(_, version))| (s, version)),
                 ),
-                None => signatures.extend(listed.iter().map(|s| (s.0, None))),
+                None => signatures.extend(listed.iter().map(|&s| (s, None))),
             }
             contents.push(
                 executed.digest.into(),
@@ -127,7 +131,7 @@ pub fn build(
         }
         contents.finish()
     } else {
-        contents_v1(effects, transactions, bump)
+        contents_v1(effects, &listed, bump)
     };
 
     let artifacts_digest = config
@@ -151,16 +155,16 @@ fn add_gas(total: &mut [u64; 4], gas: &GasCostSummary) {
 }
 
 /// `CheckpointContents::V1`: the execution digests, then each
-/// transaction's signatures.
+/// transaction's signatures, `listed`.
 fn contents_v1<'a>(
     effects: &[ExecutedEffects],
-    transactions: &[SenderSignedData<'_>],
+    listed: &[&[&[u8]]],
     bump: &'a Bump,
 ) -> messages::fast::Built<'a> {
-    let signatures: usize = transactions
+    let signatures: usize = listed
         .iter()
-        .flat_map(listed_signatures)
-        .map(|s| 3 + s.0.len())
+        .flat_map(|l| l.iter())
+        .map(|s| 3 + s.len())
         .sum();
     let mut w = Writer::new_in(bump, 10 + effects.len() * 69 + signatures);
     w.u8(0);
@@ -169,12 +173,11 @@ fn contents_v1<'a>(
         w.digest(&executed.digest);
         w.digest(&executed.effects_digest);
     }
-    w.len_prefix(transactions.len());
-    for transaction in transactions {
-        let listed = listed_signatures(transaction);
-        w.len_prefix(listed.len());
-        for signature in listed {
-            w.bytes(signature.0);
+    w.len_prefix(listed.len());
+    for signatures in listed {
+        w.len_prefix(signatures.len());
+        for signature in *signatures {
+            w.bytes(signature);
         }
     }
     w.finish("CheckpointContents")
@@ -182,12 +185,21 @@ fn contents_v1<'a>(
 
 /// The signatures the contents list for `transaction`: none for the epoch's
 /// last, whose signatures the reference's builder leaves out
-/// (`create_and_execute_advance_epoch_tx`), else its own.
-fn listed_signatures<'a, 's>(transaction: &'s SenderSignedData<'a>) -> &'s [GenericSignature<'a>] {
-    match transaction.data().kind() {
+/// (`create_and_execute_advance_epoch_tx`), else its own, each as the
+/// reference's `GenericSignature` serializes it. The reference re-encodes
+/// zkLogin and legacy multisig signatures, and accepts encodings of them
+/// that are not its own under the same transaction digest.
+fn listed_signatures<'b>(transaction: &'b SenderSignedData<'_>, bump: &'b Bump) -> &'b [&'b [u8]] {
+    let signatures: &'b [GenericSignature<'_>] = match transaction.data().kind() {
         TransactionKind::EndOfEpochTransaction(_) | TransactionKind::ChangeEpoch(_) => &[],
         _ => transaction.tx_signatures(),
-    }
+    };
+    let mut listed = containers::Vec::with_capacity_in(signatures.len(), bump);
+    listed.extend(signatures.iter().map(|s| {
+        validation::signature::canonical(s.0, bump)
+            .expect("a checkpointed transaction's signatures passed validation")
+    }));
+    listed.leak()
 }
 
 type Blake2b256 = Blake2b<U32>;
