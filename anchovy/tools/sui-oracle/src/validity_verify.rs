@@ -293,7 +293,7 @@ pub(crate) fn cases() -> Vec<(String, Vec<u8>)> {
             MultiSigLegacy::combine(vec![hybrid_member(&ed)], legacy_hybrid_pk).unwrap(),
         ))],
     );
-    // A Secp384r1 member, whether or not it signs, in both formats.
+    // The cases put a Secp384r1 member in both multisig formats, signing and not signing.
     let p384_pk = MultiSigPublicKey::new(vec![p384.public(), ed.public()], vec![1, 1], 1).unwrap();
     let p384_data = from(SuiAddress::from(&p384_pk));
     let p384_member = |key: &SuiKeyPair| {
@@ -432,8 +432,8 @@ pub(crate) fn cases() -> Vec<(String, Vec<u8>)> {
         &data,
         &[&zk_sig(&data, &p384, 10)],
     );
-    // A zkLogin member whose ephemeral key is Secp384r1, beside an Ed25519
-    // member that signs too.
+    // The case pairs a zkLogin member whose ephemeral key is Secp384r1 with an
+    // Ed25519 member that signs too.
     let zk_pk = PublicKey::ZkLogin(
         ZkLoginPublicIdentifier::new(inputs.get_iss(), inputs.get_address_seed()).unwrap(),
     );

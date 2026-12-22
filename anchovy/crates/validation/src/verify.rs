@@ -386,7 +386,7 @@ fn signer_address(
         }
         ParsedSignature::Simple(bytes) => {
             let key = SimpleKey::parse(bytes[0], simple_parts(bytes).2)
-                .ok_or_else(|| invalid("cannot parse public key"))?;
+                .ok_or_else(|| invalid("Cannot parse pubkey"))?;
             let address = SuiAddress(blake2b(&[&[bytes[0]], key.as_bytes()]));
             (address, Some(key))
         }
