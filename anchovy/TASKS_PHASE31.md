@@ -48,6 +48,11 @@ up to 142 are unchanged, so the versions anchovy runs mean what they did.
   bad checkpoint signature is accepted by anchovy and rejected by sui.
 - `reject_mldsa65_in_legacy_multisig`: not implemented; reachable only once
   `mldsa65_auth` is on (145).
+- Not ported, reachable only past 142: `secp256r1_strict_public_keys` (146,
+  #28652: compact r1 keys rejected), `strict_multisig_signature_count` (148,
+  #28942), `gasless_max_signatures_size_bytes` (148, #28859: signatures and
+  data limited separately), frozen address withdrawals with coin regulation on
+  (146, SeizeAuth checks).
 - The consensus transaction pool: not planned yet.
 - Post-quantum TLS for consensus: anchovy passes `tls_pq_auth` and
   `tls_pq_auth_only` but has no post-quantum network key. No version anchovy
