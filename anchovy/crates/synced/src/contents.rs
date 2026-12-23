@@ -26,9 +26,10 @@ pub enum Invalid {
 
 /// `bytes`, a `VersionedFullCheckpointContents`, if they are the contents
 /// whose digest is `digest`, each transaction with its own effects (R3.5).
-/// User signatures are not verified (R3.6), but each must parse, as sui's
-/// state sync decodes them: the transaction digest does not cover them, and
-/// the checkpoint builder re-encodes them.
+/// User signatures are not verified (R3.6), but each transaction must
+/// decode as sui's state sync decodes it, signatures and intent included:
+/// the transaction digest covers neither, and the checkpoint builder
+/// re-encodes the signatures.
 pub fn verify<'a>(
     bytes: &'a [u8],
     digest: &Digest,
@@ -49,10 +50,8 @@ pub fn verify<'a>(
         if effects.transaction_digest != t.transaction.digest().digest() {
             return Err(Invalid::Unmatched);
         }
-        let parses = |s: &messages::transaction::GenericSignature<'_>| {
-            validation::signature::canonical(s.0, bump).is_ok()
-        };
-        if !t.transaction.tx_signatures().iter().all(parses) {
+        // As sui decodes each transaction: its intent and every signature.
+        if validation::sender_signed::deserialization_checks(&t.transaction, bump).is_err() {
             return Err(Invalid::Malformed);
         }
     }

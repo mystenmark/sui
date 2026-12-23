@@ -198,7 +198,7 @@ pub fn deserialization_checks<'a>(
         }
     }
 
-    // Signatures re-serialize to their wire bytes, except legacy multisig.
+    // Signatures re-serialize to their wire bytes, except legacy multisig and zkLogin.
     let mut size = tx.bytes().len();
     let mut parsed = containers::Vec::with_capacity_in(tx.tx_signatures().len(), bump);
     for sig in tx.tx_signatures() {

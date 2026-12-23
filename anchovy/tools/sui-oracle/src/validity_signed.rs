@@ -180,8 +180,8 @@ pub(crate) fn cases() -> Vec<(String, Vec<u8>)> {
     cases
 }
 
-/// `tx` signed by the most copies of `signature` whose re-encoded size is at
-/// most `limit`.
+/// `filling` signs `tx` with the most copies of `signature` whose re-encoded
+/// size is at most `limit`.
 fn filling(tx: &TransactionData, signature: &[u8], limit: usize) -> Vec<u8> {
     use fastcrypto::traits::ToFromBytes as _;
     let reencoded = sui_types::signature::GenericSignature::from_bytes(signature)

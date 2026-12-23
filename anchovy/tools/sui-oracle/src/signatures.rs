@@ -159,8 +159,8 @@ pub fn vectors() -> String {
     };
     let (_, k1): (_, Secp256k1KeyPair) = get_key_pair_from_rng(&mut rng);
     let (_, r1): (_, Secp256r1KeyPair) = get_key_pair_from_rng(&mut rng);
-    // SEC1's uncompressed and hybrid forms, which legacy keys accept and the
-    // reference re-encodes compressed.
+    // Legacy keys accept SEC1's uncompressed and hybrid forms, and the
+    // reference re-encodes them compressed.
     let k1_uncompressed = k1.public().pubkey.serialize_uncompressed().to_vec();
     let r1_uncompressed = r1.public().pubkey.to_encoded_point(false).as_bytes().to_vec();
     let k1 = k1.public().as_bytes().to_vec();

@@ -92,8 +92,9 @@ fn malformed(what: &str) -> Error {
     })
 }
 
-/// The bytes the reference serializes `bytes` as once it decodes them into a
-/// `GenericSignature` (its `as_ref`), which checkpoint contents hold. Only
+/// `canonical` returns the bytes the reference serializes `bytes` as once it
+/// decodes them into a `GenericSignature` (its `as_ref`), which checkpoint
+/// contents hold. Only
 /// zkLogin and legacy multisig signatures re-encode differently from the
 /// wire; every other scheme keeps its bytes.
 pub fn canonical<'a>(bytes: &'a [u8], bump: &'a Bump) -> Result<&'a [u8], Error> {
@@ -388,8 +389,8 @@ fn legacy_multisig_canonical<'a>(
 /// The constant is the base64 length of the longest key and its flag.
 const LEGACY_KEY_BASE64_MAX: usize = (1 + MLDSA65_KEY_LEN).div_ceil(3) * 4;
 
-/// A legacy key's scheme flag and bytes, as `PublicKey::encode_base64`
-/// concatenates them.
+/// `legacy_key_parts` returns a legacy key's scheme flag and bytes, which
+/// `PublicKey::encode_base64` concatenates.
 fn legacy_key_parts<'k>(key: &PublicKey<'k>) -> (u8, &'k [u8]) {
     match *key {
         PublicKey::Ed25519(k) => (0, k),

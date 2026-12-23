@@ -34,8 +34,8 @@ fn matches_the_reference() {
         if ours != verdict {
             mismatches.push(format!("{label}: reference {verdict}, ours {ours}"));
         }
-        // What checkpoint contents hold: the reference's re-encoding, which
-        // the vector gives when it differs from the input.
+        // Checkpoint contents hold the reference's re-encoding, which the
+        // vector gives when it differs from the input.
         if verdict != "error" {
             let expected = reencoded.as_deref().unwrap_or(&bytes);
             match validation::signature::canonical(&bytes, &bump) {

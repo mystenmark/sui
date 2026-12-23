@@ -51,9 +51,9 @@ impl Mainnet {
         Mainnet::load_signed_with(|_| None)
     }
 
-    /// The mainnet checkpoint, each user transaction stored with the
-    /// signatures `signatures` gives it by position among user transactions,
-    /// if any.
+    /// `load_signed_with` loads the mainnet checkpoint and stores each user
+    /// transaction with the signatures `signatures` gives it by position among
+    /// user transactions, if any.
     fn load_signed_with(signatures: impl Fn(usize) -> Option<Vec<Vec<u8>>>) -> Mainnet {
         let mut bytes = std::fs::read(concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -308,7 +308,8 @@ fn contents_v1_match_sui() {
     assert_eq!(built.artifacts_digest, None);
 }
 
-/// The signature vectors sui decodes, as `(bytes, re-encoded)`.
+/// `accepted_signature_vectors` returns the signature vectors sui decodes, as
+/// `(bytes, re-encoded)`.
 fn accepted_signature_vectors() -> Vec<(Vec<u8>, Vec<u8>)> {
     let unhex = |s: &str| -> Vec<u8> {
         (0..s.len())
@@ -351,7 +352,7 @@ fn contents_hold_signatures_as_sui_re_encodes_them() {
         .iter()
         .filter(|t| is_user(t))
         .count();
-    // The vectors, dealt out in turn over the user transactions.
+    // The vectors are dealt out in turn over the user transactions.
     let m = Mainnet::load_signed_with(|user| {
         Some(
             vectors
