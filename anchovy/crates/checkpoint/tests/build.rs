@@ -37,7 +37,7 @@ use workqueue::{Inbox, Processor, queue};
 
 struct Mainnet {
     checkpoint: Message<CheckpointData<'static>>,
-    /// Each transaction's `SenderSignedData` as stored.
+    /// The field holds each transaction's `SenderSignedData` as stored.
     transactions: Vec<Vec<u8>>,
     store: Arc<Store>,
     epoch_store: EpochStore,

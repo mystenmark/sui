@@ -154,8 +154,8 @@ fn add_gas(total: &mut [u64; 4], gas: &GasCostSummary) {
     total[3] += gas.non_refundable_storage_fee;
 }
 
-/// `CheckpointContents::V1`: the execution digests, then each
-/// transaction's signatures, `listed`.
+/// `contents_v1` writes `CheckpointContents::V1`: the execution digests,
+/// then each transaction's signatures, `listed`.
 fn contents_v1<'a>(
     effects: &[ExecutedEffects],
     listed: &[&[&[u8]]],
@@ -196,8 +196,9 @@ fn listed_signatures<'b>(transaction: &'b SenderSignedData<'_>, bump: &'b Bump) 
     };
     let mut listed = containers::Vec::with_capacity_in(signatures.len(), bump);
     listed.extend(signatures.iter().map(|s| {
-        validation::signature::canonical(s.0, bump)
-            .expect("a checkpointed transaction's signatures passed validation")
+        validation::signature::canonical(s.0, bump).expect(
+            "a stored transaction's signatures parse: validation or state sync checked them",
+        )
     }));
     listed.leak()
 }

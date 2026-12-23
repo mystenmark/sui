@@ -204,7 +204,8 @@ pub(crate) fn zklogin(body: &[u8]) -> Option<ZkLoginAuthenticator> {
     Some(zk)
 }
 
-/// The flag, then the BCS of `zk` (`ZkLoginAuthenticator::as_ref`).
+/// `zklogin_canonical` writes the flag, then the BCS of `zk`, as
+/// `ZkLoginAuthenticator::as_ref` does.
 fn zklogin_canonical<'a>(zk: &ZkLoginAuthenticator, bump: &'a Bump) -> Result<&'a [u8], Error> {
     let bad = || malformed("invalid zklogin");
     let len = bcs::serialized_size(zk).map_err(|_| bad())?;
@@ -348,9 +349,9 @@ fn legacy_multisig<'a>(body: &'a [u8], bump: &'a Bump) -> Result<ParsedSignature
     })
 }
 
-/// `MultiSigLegacy::as_ref`: the flag, the signatures as they came, the
-/// rebuilt bitmap, each key as the base64 of its flag and compressed form,
-/// and the threshold.
+/// `legacy_multisig_canonical` writes what `MultiSigLegacy::as_ref` does:
+/// the flag, the signatures as they came, the rebuilt bitmap, each key as
+/// the base64 of its flag and compressed form, and the threshold.
 fn legacy_multisig_canonical<'a>(
     sigs: &[u8],
     bitmap: &roaring::RoaringBitmap,
@@ -384,7 +385,7 @@ fn legacy_multisig_canonical<'a>(
     w.finish_bytes()
 }
 
-/// The base64 length of the longest key and its flag.
+/// The constant is the base64 length of the longest key and its flag.
 const LEGACY_KEY_BASE64_MAX: usize = (1 + MLDSA65_KEY_LEN).div_ceil(3) * 4;
 
 /// A legacy key's scheme flag and bytes, as `PublicKey::encode_base64`
