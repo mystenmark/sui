@@ -162,7 +162,8 @@ catches up behind, checking every transaction as below.
   epoch record, signing `CheckpointSummary` with the protocol keys (R3.2).
 - **Contents** must match the summary's contents digest, rebuilt from the
   effects, and each transaction must match its effects (R3.5). User
-  signatures are not checked (R3.6).
+  signatures are not verified (R3.6), but each must parse, as sui's state
+  sync decodes them.
 
 Summaries and contents are held in memory, a bounded window ahead of the
 execution. After a restart they are fetched again.
