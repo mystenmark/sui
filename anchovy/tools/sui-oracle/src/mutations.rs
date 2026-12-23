@@ -208,9 +208,13 @@ fn call_arg(rng: &mut StdRng) -> CallArg {
         _ => CallArg::FundsWithdrawal(FundsWithdrawalArg {
             reservation: Reservation::MaxAmountU64(rng.gen_range(0..3)),
             type_arg: WithdrawalTypeArg::Balance("0x2::sui::SUI".parse().unwrap()),
-            withdraw_from: match rng.gen_range(0..3) {
+            withdraw_from: match rng.gen_range(0..4) {
                 0 => WithdrawFrom::Sender,
                 1 => WithdrawFrom::Sponsor,
+                2 => WithdrawFrom::FrozenAddress {
+                    seized_from: SuiAddress::from(ObjectID::new(rng.r#gen())),
+                    seize_auth: ObjectID::new(rng.r#gen()),
+                },
                 _ => WithdrawFrom::SenderAllowance {
                     funder: SuiAddress::from(ObjectID::new(rng.r#gen())),
                     allowance: ObjectID::new(rng.r#gen()),

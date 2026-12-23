@@ -22,6 +22,7 @@ use messages::consensus::{
 use messages::object::Owner;
 use messages::transaction::TransactionExpiration;
 use tokio::sync::oneshot;
+use validation::consensus::Decoded;
 use validation::inputs::{InputKind, input_objects};
 use waiter::{Command, WaitBatch};
 use workqueue::{Processor, Refusal, Refuse};
@@ -131,6 +132,7 @@ impl BlockVoter {
         // 1. Decode every transaction, as sui decodes it; one that does not
         //    decode invalidates the block.
         let mut decoded = containers::Vec::with_capacity_in(transactions.len(), bump);
+        let mut facts = containers::Vec::with_capacity_in(transactions.len(), bump);
         for (index, bytes) in transactions.into_iter().enumerate() {
             let undecodable = |reason: String| InvalidBlock {
                 index,
@@ -138,13 +140,14 @@ impl BlockVoter {
             };
             let transaction = Message::<ConsensusTransaction<'static>>::parse(bytes)
                 .map_err(|(e, _)| undecodable(format!("{e:?}")))?;
-            validation::consensus::decode_checks(transaction.get(), bump)
+            let fact = validation::consensus::decode_checks(transaction.get(), bump)
                 .map_err(|e| undecodable(format!("{e:?}")))?;
             decoded.push(transaction);
+            facts.push(fact);
         }
 
         // 2. The rules every honest validator applies to the block alike.
-        validate_transactions(epoch, &reference, &decoded, bump)?;
+        validate_transactions(epoch, &reference, &decoded, &facts, bump)?;
         self.route_signatures(&decoded);
 
         // 3. A vote on each user transaction; other kinds are accepted.
@@ -357,15 +360,17 @@ impl<T: Copy + PartialEq> ShortList<T> {
 
 /// `validate_transactions`: the block's transactions break no rule that
 /// makes the block invalid. Checkpoint signatures are not verified: there is
-/// no committee to verify them against yet.
+/// no committee to verify them against yet. `facts` holds what decoding
+/// found in each transaction.
 fn validate_transactions(
     epoch: &EpochState,
     block: &BlockRef,
     transactions: &[Message<ConsensusTransaction<'static>>],
+    facts: &[Decoded],
     bump: &Bump,
 ) -> Result<(), InvalidBlock> {
     let config = &epoch.params.config;
-    for (index, transaction) in transactions.iter().enumerate() {
+    for (index, (transaction, decoded)) in transactions.iter().zip(facts).enumerate() {
         let invalid = |reason: &str| {
             Err(InvalidBlock {
                 index,
@@ -420,6 +425,11 @@ fn validate_transactions(
                         return invalid("UserTransactionV2 alias names a signature it lacks");
                     }
                 }
+                // Older binaries cannot decode Secp384r1 and reject the
+                // block, so until the flag is on every validator does.
+                if !config.secp384r1_auth() && decoded.uses_secp384r1 {
+                    return invalid("UserTransactionV2 uses secp384r1");
+                }
                 // Proposing a transaction from outside its allowed proposers
                 // is byzantine, so it invalidates the block.
                 if config.allowed_proposers()
@@ -451,8 +461,13 @@ fn validate_transactions(
                         "UpdateTransactionDenyConfig is not supported by the protocol version",
                     );
                 }
+                if update.version == 2 && !config.share_transaction_deny_config_v2() {
+                    return invalid(
+                        "SharedTransactionDenyConfig::V2 is not supported by the protocol version",
+                    );
+                }
                 if let Some(rules) = &update.rules
-                    && let Err(e) = check_share_limits(rules, bump)
+                    && let Err(e) = check_share_limits(rules, update.version == 2, bump)
                 {
                     return invalid(&e);
                 }
@@ -478,10 +493,15 @@ fn is_allowed_proposer(expiration: &TransactionExpiration<'_>, proposer: u32, ep
     }
 }
 
-/// `TransactionDenyRules::check_share_limits`, over the rules as the
-/// reference holds them: its lists are sets, so repeats count once, in the
-/// entry count and in the encoded size alike.
-fn check_share_limits(rules: &TransactionDenyRules<'_>, bump: &Bump) -> Result<(), String> {
+/// The check is `TransactionDenyRules::check_share_limits` for V2 rules and
+/// `TransactionDenyRulesV1::check_share_limits` otherwise, over the rules as
+/// the reference holds them. Its lists are sets, so repeats count once, in
+/// the entry count and in the encoded size alike.
+fn check_share_limits(
+    rules: &TransactionDenyRules<'_>,
+    update_is_v2: bool,
+    bump: &Bump,
+) -> Result<(), String> {
     fn distinct<'b, T: Ord + Copy>(items: &[T], bump: &'b Bump) -> containers::Vec<'b, T> {
         let mut sorted = containers::Vec::with_capacity_in(items.len(), bump);
         sorted.extend_from_slice(items);
@@ -497,8 +517,11 @@ fn check_share_limits(rules: &TransactionDenyRules<'_>, bump: &Bump) -> Result<(
     let packages = distinct(rules.package_deny_list, bump);
     let addresses = distinct(rules.address_deny_list, bump);
     let providers = distinct(rules.zklogin_disabled_providers, bump);
+    // V1 rules have no schemes, and their size and count are those of their own encoding.
+    let schemes = distinct(rules.denied_signature_schemes, bump);
 
-    let entries = objects.len() + packages.len() + addresses.len() + providers.len();
+    let entries =
+        objects.len() + packages.len() + addresses.len() + providers.len() + schemes.len();
     if entries > MAX_SHARE_ENTRIES {
         return Err(format!(
             "rules entry count {entries} exceeds limit ({MAX_SHARE_ENTRIES})"
@@ -522,7 +545,12 @@ fn check_share_limits(rules: &TransactionDenyRules<'_>, bump: &Bump) -> Result<(
         + providers
             .iter()
             .map(|p| uleb128_len(p.len()) + p.len())
-            .sum::<usize>();
+            .sum::<usize>()
+        + if update_is_v2 {
+            uleb128_len(schemes.len()) + schemes.len()
+        } else {
+            0
+        };
     if size > MAX_SHARE_SERIALIZED_BYTES {
         return Err(format!(
             "rules serialized size {size} bytes exceeds limit ({MAX_SHARE_SERIALIZED_BYTES})"
@@ -597,4 +625,103 @@ fn verify_immutable_object_claims(
         });
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use sui_types::transaction_deny_rules::{
+        DeniedSignatureScheme, TransactionDenyRules as Reference, TransactionDenyRulesV1,
+    };
+
+    use super::*;
+
+    /// The rules have `count` providers of the longest length, one of `pad`
+    /// bytes, and `schemes` signature schemes.
+    fn reference(count: usize, pad: usize, schemes: u8) -> Reference {
+        let mut providers: BTreeSet<String> = (0..count)
+            .map(|i| {
+                format!(
+                    "{i:0>width$}",
+                    width = Reference::MAX_ZKLOGIN_PROVIDER_LENGTH
+                )
+            })
+            .collect();
+        providers.insert("p".repeat(pad));
+        Reference {
+            zklogin_disabled_providers: providers,
+            denied_signature_schemes: (0..schemes)
+                .map(|flag| format!("unknown({flag:#04x})").parse().unwrap())
+                .collect(),
+            ..Reference::default()
+        }
+    }
+
+    /// `verdict` returns anchovy's verdict on `rules`, as V2's or V1's, with
+    /// every scheme listed twice.
+    fn verdict(rules: &Reference, v2: bool) -> bool {
+        let providers: Vec<&str> = rules
+            .zklogin_disabled_providers
+            .iter()
+            .map(String::as_str)
+            .collect();
+        let schemes: Vec<u8> = rules
+            .denied_signature_schemes
+            .iter()
+            .flat_map(|s: &DeniedSignatureScheme| [bcs::to_bytes(s).unwrap()[0]; 2])
+            .collect();
+        let rules = TransactionDenyRules {
+            object_deny_list: &[],
+            package_deny_list: &[],
+            address_deny_list: &[],
+            package_publish_disabled: false,
+            package_upgrade_disabled: false,
+            shared_object_disabled: false,
+            user_transaction_disabled: false,
+            gasless_disabled: false,
+            receiving_objects_disabled: false,
+            zklogin_sig_disabled: false,
+            zklogin_disabled_providers: &providers,
+            denied_signature_schemes: if v2 { &schemes } else { &[] },
+        };
+        check_share_limits(&rules, v2, &Bump::default()).is_ok()
+    }
+
+    #[test]
+    fn share_limits_match_the_reference_s_at_the_size_limit() {
+        let mut outcomes = BTreeSet::new();
+        for schemes in 0..4 {
+            for pad in 150..=256 {
+                let rules = reference(793, pad, schemes);
+                let expected = rules.check_share_limits().is_ok();
+                assert_eq!(verdict(&rules, true), expected, "V2 {pad} {schemes}");
+                outcomes.insert(expected);
+                if schemes == 0 {
+                    let v1 = TransactionDenyRulesV1 {
+                        zklogin_disabled_providers: rules.zklogin_disabled_providers.clone(),
+                        ..Default::default()
+                    };
+                    let expected = v1.check_share_limits().is_ok();
+                    assert_eq!(verdict(&rules, false), expected, "V1 {pad}");
+                }
+            }
+        }
+        assert_eq!(outcomes.len(), 2, "the cases straddle the limit");
+    }
+
+    #[test]
+    fn share_limits_count_schemes_as_entries_as_the_reference_does() {
+        let mut outcomes = BTreeSet::new();
+        for schemes in 0..4 {
+            for count in 4990..5000 {
+                let mut rules = reference(0, 1, schemes);
+                rules.zklogin_disabled_providers = (0..count).map(|i| i.to_string()).collect();
+                let expected = rules.check_share_limits().is_ok();
+                assert_eq!(verdict(&rules, true), expected, "{count} {schemes}");
+                outcomes.insert(expected);
+            }
+        }
+        assert_eq!(outcomes.len(), 2, "the cases straddle the limit");
+    }
 }

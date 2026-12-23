@@ -341,10 +341,20 @@ pub struct TransactionDenyRules<'a> {
     pub receiving_objects_disabled: bool,
     pub zklogin_sig_disabled: bool,
     pub zklogin_disabled_providers: &'a [&'a str],
+    /// The field holds signature scheme flags. Only V2 has them, so they are
+    /// empty in V1.
+    pub denied_signature_schemes: &'a [u8],
 }
 
 impl<'a> TransactionDenyRules<'a> {
-    pub fn parse<A: Alloc<'a>>(r: &mut Reader<'a>, a: &mut A) -> Result<TransactionDenyRules<'a>> {
+    /// Parses V2's rules (the reference's `TransactionDenyRules`) if `v2`,
+    /// and otherwise V1's (`TransactionDenyRulesV1`), which lack the denied
+    /// schemes.
+    pub fn parse<A: Alloc<'a>>(
+        r: &mut Reader<'a>,
+        a: &mut A,
+        v2: bool,
+    ) -> Result<TransactionDenyRules<'a>> {
         r.enter()?;
         let object_deny_list = r.record_vec()?;
         let package_deny_list = r.record_vec()?;
@@ -361,6 +371,7 @@ impl<'a> TransactionDenyRules<'a> {
         for _ in 0..n {
             providers.push(r.str()?);
         }
+        let denied_signature_schemes = if v2 { r.byte_vec()? } else { &[] };
         r.leave();
         Ok(TransactionDenyRules {
             object_deny_list,
@@ -374,14 +385,18 @@ impl<'a> TransactionDenyRules<'a> {
             receiving_objects_disabled,
             zklogin_sig_disabled,
             zklogin_disabled_providers: providers.finish(),
+            denied_signature_schemes,
         })
     }
 }
 
-/// `SharedTransactionDenyConfig::V1`, the only version. `rules` of `None`
-/// withdraws the authority's earlier recommendation.
+/// The struct is `SharedTransactionDenyConfig`, V1 or V2, which differ only
+/// in V2's denied signature schemes. `rules` of `None` withdraws the
+/// authority's earlier recommendation.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct SharedTransactionDenyConfig<'a> {
+    /// The config's version is 1 or 2.
+    pub version: u64,
     pub authority: &'a AuthorityPublicKeyBytes,
     pub generation: u64,
     pub rules: Option<TransactionDenyRules<'a>>,
@@ -393,26 +408,28 @@ impl<'a> SharedTransactionDenyConfig<'a> {
         a: &mut A,
     ) -> Result<SharedTransactionDenyConfig<'a>> {
         r.enter()?;
-        match r.variant()? {
-            0 => {}
+        let version = match r.variant()? {
+            0 => 1,
+            1 => 2,
             tag => {
                 return Err(ParseError::UnknownVariant {
                     ty: "SharedTransactionDenyConfig",
                     tag,
                 });
             }
-        }
+        };
         r.enter()?;
         let authority = authority(r)?;
         let generation = r.u64()?;
         let rules = if r.option()? {
-            Some(TransactionDenyRules::parse(r, a)?)
+            Some(TransactionDenyRules::parse(r, a, version == 2)?)
         } else {
             None
         };
         r.leave();
         r.leave();
         Ok(SharedTransactionDenyConfig {
+            version,
             authority,
             generation,
             rules,

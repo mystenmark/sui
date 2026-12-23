@@ -233,23 +233,30 @@ async fn push_signatures(network: Network, current: CurrentEpoch) {
     let mut interval = tokio::time::interval(PUSH_INTERVAL);
     loop {
         interval.tick().await;
-        let Some(epoch) = current.now() else {
+        // The handle is held across no await: it holds the store, which
+        // must be let go as the node stops.
+        let Some((number, outgoing)) = current.now().and_then(|epoch| {
+            let (answer, outgoing) = oneshot::channel();
+            epoch
+                .beacon
+                .try_push(BeaconInput::Outgoing(answer))
+                .ok()
+                .map(|()| (epoch.epoch.params.epoch, outgoing))
+        }) else {
             continue;
         };
-        let (answer, outgoing) = oneshot::channel();
-        if epoch
-            .beacon
-            .try_push(BeaconInput::Outgoing(answer))
-            .is_err()
-        {
-            continue;
-        }
         let Ok(outgoing) = outgoing.await else {
             continue;
         };
         if outgoing.is_empty() {
             continue;
         }
+        let Some(epoch) = current
+            .now()
+            .filter(|epoch| epoch.epoch.params.epoch == number)
+        else {
+            continue;
+        };
         for (key, address) in epoch.network_keys.iter().zip(&epoch.p2p_addresses) {
             let peer = PeerId(*key);
             if peer == own {
@@ -506,6 +513,8 @@ async fn send_signatures(
     if epoch.beacon.try_push(input).is_err() {
         return Err(Status::new(StatusCode::InternalServerError));
     }
+    // The handle is not held while waiting, because it holds the store.
+    drop(epoch);
     answer
         .await
         .map_err(|_| Status::new(StatusCode::InternalServerError))?;

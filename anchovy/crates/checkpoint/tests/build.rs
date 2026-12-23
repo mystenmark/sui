@@ -24,7 +24,7 @@ use sui_types::messages_checkpoint::{
     CheckpointArtifacts, CheckpointContents as SuiContents, CheckpointSummary as SuiSummary,
 };
 use sui_types::messages_consensus::{ConsensusTransaction, ConsensusTransactionKind};
-use sui_types::transaction::SenderSignedData as SuiSigned;
+use sui_types::transaction::{SenderSignedData as SuiSigned, TransactionDataAPI as _};
 use validator::epoch::EpochParams;
 use validator::epoch_store::{BuilderOutput, EpochStore};
 use validator::pipeline::items::{
@@ -37,6 +37,8 @@ use workqueue::{Inbox, Processor, queue};
 
 struct Mainnet {
     checkpoint: Message<CheckpointData<'static>>,
+    /// The field holds each transaction's `SenderSignedData` as stored.
+    transactions: Vec<Vec<u8>>,
     store: Arc<Store>,
     epoch_store: EpochStore,
     builder: BuilderOutput,
@@ -46,6 +48,13 @@ struct Mainnet {
 
 impl Mainnet {
     fn load() -> Mainnet {
+        Mainnet::load_signed_with(|_| None)
+    }
+
+    /// `load_signed_with` loads the mainnet checkpoint and stores each user
+    /// transaction with the signatures `signatures` gives it by position among
+    /// user transactions, if any.
+    fn load_signed_with(signatures: impl Fn(usize) -> Option<Vec<Vec<u8>>>) -> Mainnet {
         let mut bytes = std::fs::read(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../messages/tests/data/mainnet-325300367.chk"
@@ -55,12 +64,23 @@ impl Mainnet {
         let checkpoint = Message::<CheckpointData>::parse(bytes).unwrap();
         let dir = tempfile::tempdir().unwrap();
         let store = Arc::new(Store::open(dir.path()).unwrap());
+        let mut transactions = vec![];
+        let mut user = 0;
         for t in checkpoint.get().transactions {
+            let mut transaction = t.transaction.bytes().to_vec();
+            let signed: SuiSigned = bcs::from_bytes(&transaction).unwrap();
+            if !signed.transaction_data().is_system_tx() {
+                if let Some(signatures) = signatures(user) {
+                    transaction = resigned(&signed, &signatures);
+                }
+                user += 1;
+            }
+            transactions.push(transaction.clone());
             store
                 .write_through(Commit {
                     executed: Some(Executed {
                         digest: *t.transaction.digest(),
-                        transaction: t.transaction.bytes().to_vec(),
+                        transaction,
                         effects_digest: t.effects.digest,
                         effects: t.effects.bytes.to_vec(),
                         events: None,
@@ -73,6 +93,7 @@ impl Mainnet {
         let (epoch_store, _, builder) = EpochStore::open(epochs.path(), 0);
         Mainnet {
             checkpoint,
+            transactions,
             store,
             epoch_store,
             builder,
@@ -169,6 +190,17 @@ fn sui_effects(effects: &[ExecutedEffects]) -> Vec<SuiEffects> {
         .collect()
 }
 
+/// `signed`'s intent message with `signatures` as they are, which sui would
+/// re-encode: the transaction digest stays the same.
+fn resigned(signed: &SuiSigned, signatures: &[Vec<u8>]) -> Vec<u8> {
+    let mut out = vec![1];
+    out.extend(bcs::to_bytes(signed.intent_message()).unwrap());
+    out.extend(bcs::to_bytes(signatures).unwrap());
+    let again: SuiSigned = bcs::from_bytes(&out).unwrap();
+    assert_eq!(again.digest(), signed.digest());
+    out
+}
+
 fn sui_signatures(
     m: &Mainnet,
 ) -> Vec<
@@ -177,12 +209,10 @@ fn sui_signatures(
         Option<sui_types::base_types::SequenceNumber>,
     )>,
 > {
-    m.checkpoint
-        .get()
-        .transactions
+    m.transactions
         .iter()
         .map(|t| {
-            let signed: SuiSigned = bcs::from_bytes(t.transaction.bytes()).unwrap();
+            let signed: SuiSigned = bcs::from_bytes(t).unwrap();
             signed
                 .tx_signatures()
                 .iter()
@@ -276,6 +306,105 @@ fn contents_v1_match_sui() {
     assert_eq!(&*built.contents, bcs::to_bytes(&contents).unwrap());
     assert_eq!(built.contents_digest, contents.digest().into_inner());
     assert_eq!(built.artifacts_digest, None);
+}
+
+/// `accepted_signature_vectors` returns the signature vectors sui decodes, as
+/// `(bytes, re-encoded)`.
+fn accepted_signature_vectors() -> Vec<(Vec<u8>, Vec<u8>)> {
+    let unhex = |s: &str| -> Vec<u8> {
+        (0..s.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
+            .collect()
+    };
+    include_str!("../../validation/tests/data/signatures.vectors")
+        .lines()
+        .filter_map(|line| {
+            let fields: Vec<&str> = line.split(' ').collect();
+            if fields[2] == "error" {
+                return None;
+            }
+            let bytes = unhex(fields[1]);
+            let reencoded = fields.get(3).map_or_else(|| bytes.clone(), |h| unhex(h));
+            Some((bytes, reencoded))
+        })
+        .collect()
+}
+
+/// Every signature sui decodes, on the mainnet checkpoint's user
+/// transactions: the contents hold sui's re-encoding of each (zkLogin and
+/// legacy multisig differ from the wire), V2 and V1 alike.
+#[test]
+fn contents_hold_signatures_as_sui_re_encodes_them() {
+    let vectors = accepted_signature_vectors();
+    assert!(
+        vectors.iter().any(|(bytes, reencoded)| bytes != reencoded),
+        "some vector re-encodes differently"
+    );
+    let is_user = |t: &Vec<u8>| {
+        !bcs::from_bytes::<SuiSigned>(t)
+            .unwrap()
+            .transaction_data()
+            .is_system_tx()
+    };
+    let users = Mainnet::load()
+        .transactions
+        .iter()
+        .filter(|t| is_user(t))
+        .count();
+    // The vectors are dealt out in turn over the user transactions.
+    let m = Mainnet::load_signed_with(|user| {
+        Some(
+            vectors
+                .iter()
+                .skip(user)
+                .step_by(users)
+                .map(|(bytes, _)| bytes.clone())
+                .collect(),
+        )
+    });
+    let s = m.summary();
+    let expected = sui_signatures(&m);
+    let dealt: usize = (m.transactions.iter().zip(&expected))
+        .filter(|(t, _)| is_user(t))
+        .map(|(_, sigs)| sigs.len())
+        .sum();
+    assert_eq!(dealt, vectors.len());
+
+    for version in [ProtocolVersion::MAX.as_u64(), 60] {
+        let epoch = params(version, s.epoch);
+        let (hasher, _hasher_inbox) = queue(16);
+        let (sequence, _) = queue(16);
+        let mut builder = ContentsBuilder::new(
+            epoch.clone(),
+            m.chunks([0, 1], 14),
+            m.store.clone(),
+            hasher,
+            sequence,
+        );
+        let (built, effects) = builder.build(
+            pending(s.sequence_number, vec![0, 1], s.timestamp_ms),
+            &mut containers::Bump::default(),
+        );
+        let sui = sui_effects(&effects);
+        let contents = if epoch.config.address_aliases() {
+            SuiContents::new_v2(&sui, expected.clone())
+        } else {
+            SuiContents::new_with_digests_and_signatures(
+                sui.iter().map(SuiEffects::execution_digests),
+                expected
+                    .iter()
+                    .map(|sigs| sigs.iter().map(|(s, _)| s.clone()).collect())
+                    .collect(),
+            )
+        };
+        assert_eq!(
+            &*built.contents,
+            bcs::to_bytes(&contents).unwrap(),
+            "version {version}"
+        );
+        assert_eq!(built.contents_digest, contents.digest().into_inner());
+    }
 }
 
 /// The summary after the mainnet checkpoint's predecessor is mainnet's, and

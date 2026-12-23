@@ -206,7 +206,7 @@ dependencies = [
  "sui-swarm-config",
  "sui-types",
  "tokio",
- "tonic 0.14.6",
+ "tonic 0.14.9",
  "tracing",
  "tracing-subscriber",
  "validator",
@@ -225,10 +225,11 @@ dependencies = [
 [[package]]
 name = "anemo"
 version = "0.0.0"
-source = "git+https://github.com/mystenlabs/anemo.git?rev=68adc31d4ea1f4573f08c2c75317fcb205b823de#68adc31d4ea1f4573f08c2c75317fcb205b823de"
+source = "git+https://github.com/mystenlabs/anemo.git?rev=2a4fce85f6e2b94d581818c3fa3a013898ae6512#2a4fce85f6e2b94d581818c3fa3a013898ae6512"
 dependencies = [
  "anyhow",
  "async-trait",
+ "aws-lc-rs",
  "bincode",
  "bytes",
  "ed25519",
@@ -236,13 +237,13 @@ dependencies = [
  "hex",
  "http",
  "matchit 0.5.0",
+ "mysten-mldsa-native-rs",
  "pin-project-lite",
  "pkcs8",
  "quinn",
  "quinn-proto",
  "rand 0.8.8",
- "rcgen",
- "ring",
+ "rcgen 0.14.12",
  "rustls",
  "rustls-webpki",
  "serde",
@@ -254,48 +255,13 @@ dependencies = [
  "tokio-util 0.7.19",
  "tower 0.4.13",
  "tracing",
- "x509-parser",
-]
-
-[[package]]
-name = "anemo"
-version = "0.0.0"
-source = "git+https://github.com/mystenlabs/anemo.git?rev=845a9b5aab1f8b78fb67c0e8e1998cb2e6a4d72e#845a9b5aab1f8b78fb67c0e8e1998cb2e6a4d72e"
-dependencies = [
- "anyhow",
- "async-trait",
- "bincode",
- "bytes",
- "ed25519",
- "futures",
- "hex",
- "http",
- "matchit 0.5.0",
- "pin-project-lite",
- "pkcs8",
- "quinn",
- "quinn-proto",
- "rand 0.8.8",
- "rcgen",
- "ring",
- "rustls",
- "rustls-webpki",
- "serde",
- "serde_json",
- "socket2 0.5.10",
- "tap",
- "thiserror 1.0.69",
- "tokio",
- "tokio-util 0.7.19",
- "tower 0.4.13",
- "tracing",
- "x509-parser",
+ "x509-parser 0.17.0",
 ]
 
 [[package]]
 name = "anemo-build"
 version = "0.0.0"
-source = "git+https://github.com/mystenlabs/anemo.git?rev=845a9b5aab1f8b78fb67c0e8e1998cb2e6a4d72e#845a9b5aab1f8b78fb67c0e8e1998cb2e6a4d72e"
+source = "git+https://github.com/mystenlabs/anemo.git?rev=2a4fce85f6e2b94d581818c3fa3a013898ae6512#2a4fce85f6e2b94d581818c3fa3a013898ae6512"
 dependencies = [
  "prettyplease",
  "proc-macro2",
@@ -306,9 +272,9 @@ dependencies = [
 [[package]]
 name = "anemo-tower"
 version = "0.0.0"
-source = "git+https://github.com/mystenlabs/anemo.git?rev=845a9b5aab1f8b78fb67c0e8e1998cb2e6a4d72e#845a9b5aab1f8b78fb67c0e8e1998cb2e6a4d72e"
+source = "git+https://github.com/mystenlabs/anemo.git?rev=2a4fce85f6e2b94d581818c3fa3a013898ae6512#2a4fce85f6e2b94d581818c3fa3a013898ae6512"
 dependencies = [
- "anemo 0.0.0 (git+https://github.com/mystenlabs/anemo.git?rev=845a9b5aab1f8b78fb67c0e8e1998cb2e6a4d72e)",
+ "anemo",
  "bytes",
  "dashmap 5.5.3",
  "futures",
@@ -781,6 +747,30 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
+name = "aws-lc-rs"
+version = "1.18.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b281d307588d634de920874890732659e2e7672f72b5e10e81badc1a8a83621e"
+dependencies = [
+ "aws-lc-sys",
+ "untrusted 0.7.1",
+ "zeroize",
+]
+
+[[package]]
+name = "aws-lc-sys"
+version = "0.45.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9bff6c3b54fad79a2e60b8102caf565819711497c1f5f092f49508e2f5c31b27"
+dependencies = [
+ "cc",
+ "cmake",
+ "dunce",
+ "fs_extra",
+ "pkg-config",
+]
+
+[[package]]
 name = "axum"
 version = "0.7.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1060,7 +1050,7 @@ checksum = "230c5f1ca6a325a32553f8640d31ac9b49f2411e901e427570154868b46da4f7"
 
 [[package]]
 name = "bin-version"
-version = "1.85.0"
+version = "1.87.0"
 dependencies = [
  "const-str 0.5.7",
  "git-version",
@@ -1142,6 +1132,15 @@ name = "bit-vec"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5e764a1d40d510daf35e07be9eb06e75770908c27d411ee6c92109c9840eaaf7"
+
+[[package]]
+name = "bit-vec"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b71798fca2c1fe1086445a7258a4bc81e6e49dcd24c8d0dd9a1e57395b603f51"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "bitcoin-private"
@@ -1488,6 +1487,7 @@ dependencies = [
  "sui-types",
  "tempfile",
  "tokio",
+ "validation",
  "validator",
  "waiter",
  "workqueue",
@@ -1615,6 +1615,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cmake"
+version = "0.1.58"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c0f78a02292a74a88ac736019ab962ece0bc380e3f977bf72e376c5d78ff0678"
+dependencies = [
+ "cc",
+]
+
+[[package]]
 name = "cmp_any"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1654,7 +1663,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "117725a109d387c937a1533ce01b450cbde6b88abceea8473c4d7a85853cda3c"
 dependencies = [
  "lazy_static",
- "windows-sys 0.59.0",
+ "windows-sys 0.48.0",
 ]
 
 [[package]]
@@ -1698,7 +1707,7 @@ dependencies = [
  "telemetry-subscribers",
  "tempfile",
  "tokio",
- "tonic 0.14.6",
+ "tonic 0.14.9",
  "tracing",
  "validator",
  "workqueue",
@@ -1785,7 +1794,7 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tokio-util 0.7.19",
- "tonic 0.14.6",
+ "tonic 0.14.9",
  "tonic-build",
  "tonic-prost",
  "tonic-rustls",
@@ -1820,7 +1829,7 @@ dependencies = [
  "sui-types",
  "tempfile",
  "tokio",
- "tonic 0.14.6",
+ "tonic 0.14.9",
  "tracing",
  "validator",
  "workqueue",
@@ -2340,7 +2349,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c54e03a951783e8b327515db3f2a2fd0e3bed362a96b066f341ce66ed49b4ead"
 dependencies = [
  "data-encoding",
- "syn 3.0.6",
+ "syn 1.0.109",
 ]
 
 [[package]]
@@ -2840,7 +2849,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2909,6 +2918,7 @@ dependencies = [
  "store",
  "sui-execution",
  "sui-framework",
+ "sui-framework-snapshot",
  "sui-move-build",
  "sui-protocol-config",
  "sui-types",
@@ -2980,7 +2990,7 @@ dependencies = [
 [[package]]
 name = "fastcrypto"
 version = "0.1.12"
-source = "git+https://github.com/MystenLabs/fastcrypto?rev=a58b2984d6ac827b40c48fc0f2478a46569b5b17#a58b2984d6ac827b40c48fc0f2478a46569b5b17"
+source = "git+https://github.com/MystenLabs/fastcrypto?rev=de6b9c0a6b6a7c861834256799b4d66c102612a1#de6b9c0a6b6a7c861834256799b4d66c102612a1"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -3037,14 +3047,14 @@ dependencies = [
  "thiserror 1.0.69",
  "tokio",
  "typenum",
- "x509-parser",
+ "x509-parser 0.17.0",
  "zeroize",
 ]
 
 [[package]]
 name = "fastcrypto-derive"
 version = "0.1.5"
-source = "git+https://github.com/MystenLabs/fastcrypto?rev=a58b2984d6ac827b40c48fc0f2478a46569b5b17#a58b2984d6ac827b40c48fc0f2478a46569b5b17"
+source = "git+https://github.com/MystenLabs/fastcrypto?rev=de6b9c0a6b6a7c861834256799b4d66c102612a1#de6b9c0a6b6a7c861834256799b4d66c102612a1"
 dependencies = [
  "quote",
  "syn 2.0.119",
@@ -3053,7 +3063,7 @@ dependencies = [
 [[package]]
 name = "fastcrypto-pq"
 version = "0.1.0"
-source = "git+https://github.com/MystenLabs/fastcrypto?rev=a58b2984d6ac827b40c48fc0f2478a46569b5b17#a58b2984d6ac827b40c48fc0f2478a46569b5b17"
+source = "git+https://github.com/MystenLabs/fastcrypto?rev=de6b9c0a6b6a7c861834256799b4d66c102612a1#de6b9c0a6b6a7c861834256799b4d66c102612a1"
 dependencies = [
  "bincode",
  "digest 0.10.7",
@@ -3070,7 +3080,7 @@ dependencies = [
 [[package]]
 name = "fastcrypto-threshold"
 version = "0.1.1"
-source = "git+https://github.com/MystenLabs/fastcrypto?rev=a58b2984d6ac827b40c48fc0f2478a46569b5b17#a58b2984d6ac827b40c48fc0f2478a46569b5b17"
+source = "git+https://github.com/MystenLabs/fastcrypto?rev=de6b9c0a6b6a7c861834256799b4d66c102612a1#de6b9c0a6b6a7c861834256799b4d66c102612a1"
 dependencies = [
  "bcs",
  "digest 0.10.7",
@@ -3091,7 +3101,7 @@ dependencies = [
 [[package]]
 name = "fastcrypto-vdf"
 version = "0.1.1"
-source = "git+https://github.com/MystenLabs/fastcrypto?rev=a58b2984d6ac827b40c48fc0f2478a46569b5b17#a58b2984d6ac827b40c48fc0f2478a46569b5b17"
+source = "git+https://github.com/MystenLabs/fastcrypto?rev=de6b9c0a6b6a7c861834256799b4d66c102612a1#de6b9c0a6b6a7c861834256799b4d66c102612a1"
 dependencies = [
  "bcs",
  "fastcrypto",
@@ -3108,7 +3118,7 @@ dependencies = [
 [[package]]
 name = "fastcrypto-zkp"
 version = "0.1.5"
-source = "git+https://github.com/MystenLabs/fastcrypto?rev=a58b2984d6ac827b40c48fc0f2478a46569b5b17#a58b2984d6ac827b40c48fc0f2478a46569b5b17"
+source = "git+https://github.com/MystenLabs/fastcrypto?rev=de6b9c0a6b6a7c861834256799b4d66c102612a1#de6b9c0a6b6a7c861834256799b4d66c102612a1"
 dependencies = [
  "ark-bn254",
  "ark-ec",
@@ -3133,6 +3143,7 @@ dependencies = [
  "schemars 0.8.22",
  "serde",
  "serde_json",
+ "serde_with",
  "tracing",
  "typenum",
 ]
@@ -3312,6 +3323,12 @@ dependencies = [
  "rustix",
  "windows-sys 0.59.0",
 ]
+
+[[package]]
+name = "fs_extra"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42703706b716c37f96a77aea830392ad231f44c9e9a67872fa5548707e11b11c"
 
 [[package]]
 name = "funty"
@@ -3566,9 +3583,9 @@ dependencies = [
 
 [[package]]
 name = "h2"
-version = "0.4.19"
+version = "0.4.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ef8e5e5a340588f4452631496976cf8636d4a7ecf600239fdc27615d2530bc16"
+checksum = "7d29020232d6aa3fb1daca64c1127cf662cf97f254ae16c18c05b8ab635fc118"
 dependencies = [
  "atomic-waker",
  "bytes",
@@ -3802,9 +3819,9 @@ checksum = "15cdd26707701c53297e2fa6afb323d55fbc1d0810c3aec078ae3ef0424c3c15"
 
 [[package]]
 name = "hyper"
-version = "1.11.1"
+version = "1.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "27b501faa50e7a26c3d3560ca625132f4078a17771f4810baf70475ae48cbe43"
+checksum = "d22053281f852e11534f5198498373cbb59295120a20771d90f7ed1897490a72"
 dependencies = [
  "atomic-waker",
  "bytes",
@@ -3869,7 +3886,7 @@ dependencies = [
  "libc",
  "percent-encoding",
  "pin-project-lite",
- "socket2 0.6.5",
+ "socket2 0.5.10",
  "tokio",
  "tower-service",
  "tracing",
@@ -4177,7 +4194,7 @@ checksum = "3640c1c38b8e4e43584d8df18be5fc6b0aa314ce6ebf51b53313d4306cca8e46"
 dependencies = [
  "hermit-abi",
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -4889,7 +4906,7 @@ dependencies = [
 [[package]]
 name = "minibytes"
 version = "0.1.0"
-source = "git+https://github.com/mystenlabs/tidehunter.git?rev=f8bc93cf6a973d31fbbe6fa7c2b643ddd8e83ddf#f8bc93cf6a973d31fbbe6fa7c2b643ddd8e83ddf"
+source = "git+https://github.com/mystenlabs/tidehunter.git?rev=5d001ceca1cfb1bd6fdf98cb8d611db11762d444#5d001ceca1cfb1bd6fdf98cb8d611db11762d444"
 dependencies = [
  "bytes",
  "memmap2",
@@ -5820,9 +5837,9 @@ dependencies = [
 
 [[package]]
 name = "mysten-mldsa-native-rs"
-version = "0.2.0"
+version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5231855e373e808df1b5e3db04233163ece09bec5866fbd8035cc2a7cdfdd831"
+checksum = "517f745c19cba9e36fd2a98051ceecce73a0c4c1d16d4124b3813e23246f5323"
 dependencies = [
  "cc",
  "cpufeatures 0.2.17",
@@ -5833,7 +5850,7 @@ dependencies = [
 name = "mysten-network"
 version = "0.2.0"
 dependencies = [
- "anemo 0.0.0 (git+https://github.com/mystenlabs/anemo.git?rev=845a9b5aab1f8b78fb67c0e8e1998cb2e6a4d72e)",
+ "anemo",
  "anemo-tower",
  "anyhow",
  "base64 0.21.7",
@@ -5861,7 +5878,7 @@ dependencies = [
  "sui-macros",
  "tokio",
  "tokio-rustls",
- "tonic 0.14.6",
+ "tonic 0.14.9",
  "tower 0.5.3",
  "tower-http",
  "tracing",
@@ -5968,7 +5985,7 @@ name = "node"
 version = "0.1.0"
 dependencies = [
  "aggregator",
- "anemo 0.0.0 (git+https://github.com/mystenlabs/anemo.git?rev=68adc31d4ea1f4573f08c2c75317fcb205b823de)",
+ "anemo",
  "bcs",
  "bytes",
  "checkpoint",
@@ -5995,7 +6012,7 @@ dependencies = [
  "synced",
  "tempfile",
  "tokio",
- "tonic 0.14.6",
+ "tonic 0.14.9",
  "tower 0.5.3",
  "validator",
  "waiter",
@@ -6067,7 +6084,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -6660,11 +6677,11 @@ dependencies = [
 
 [[package]]
 name = "pem"
-version = "3.0.6"
+version = "4.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1d30c53c26bc5b31a98cd02d20f25a7c8567146caf63ed593a9d87b2775291be"
+checksum = "2562f7914a879222f3cd7641f89ed8f7f0d9784cd17252fb6ca092e7eab03560"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "serde_core",
 ]
 
@@ -7083,7 +7100,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "03da047801ff44bb6a4d407d4860c05fd70bb81714e6b2f3812603d5b145b042"
 dependencies = [
  "heck 0.5.0",
- "itertools 0.14.0",
+ "itertools 0.10.5",
  "log",
  "multimap",
  "petgraph 0.8.3",
@@ -7102,7 +7119,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8a56d757972c98b346a9b766e3f02746cde6dd1cd1d1d563472929fdd74bec4d"
 dependencies = [
  "anyhow",
- "itertools 0.14.0",
+ "itertools 0.10.5",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -7115,7 +7132,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b570b25f7617e43d59005d0990ccb79e950a423952cea19671b7a876da390adf"
 dependencies = [
  "anyhow",
- "itertools 0.14.0",
+ "itertools 0.10.5",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -7268,7 +7285,7 @@ dependencies = [
  "quinn-udp",
  "rustc-hash 2.1.3",
  "rustls",
- "socket2 0.6.5",
+ "socket2 0.5.10",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -7281,6 +7298,7 @@ version = "0.11.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a9746dbde176634f4f2f1faf2404e30a31b2bc1e9cafb5329c95d8177a18c9fc"
 dependencies = [
+ "aws-lc-rs",
  "bytes",
  "fastbloom",
  "getrandom 0.4.3",
@@ -7307,9 +7325,9 @@ dependencies = [
  "cfg_aliases 0.2.2",
  "libc",
  "once_cell",
- "socket2 0.6.5",
+ "socket2 0.5.10",
  "tracing",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -7537,11 +7555,24 @@ version = "0.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "75e669e5202259b5314d1ea5397316ad400819437857b90861765f24c4cf80a2"
 dependencies = [
- "pem",
  "ring",
  "rustls-pki-types",
  "time",
- "yasna",
+ "yasna 0.5.2",
+]
+
+[[package]]
+name = "rcgen"
+version = "0.14.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "583c44c2a24fa99b42f798a62fb22a13ec819d1d381d58a424453ebfda8e724e"
+dependencies = [
+ "aws-lc-rs",
+ "pem",
+ "rustls-pki-types",
+ "time",
+ "x509-parser 0.18.1",
+ "yasna 0.6.0",
 ]
 
 [[package]]
@@ -7759,7 +7790,7 @@ dependencies = [
  "cfg-if",
  "getrandom 0.2.17",
  "libc",
- "untrusted",
+ "untrusted 0.9.0",
  "windows-sys 0.52.0",
 ]
 
@@ -7879,15 +7910,16 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
 name = "rustls"
-version = "0.23.45"
+version = "0.23.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0d41d731c7d2f962d1ccc364cec258de3c0e93b38c2fb3ba97ac74513048d634"
+checksum = "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
 dependencies = [
+ "aws-lc-rs",
  "log",
  "once_cell",
  "ring",
@@ -7925,9 +7957,10 @@ version = "0.103.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f3c3cf1d8b1e7d4927e2d154c3fcb02979afb9939629c62cd9048d4f07b60ac2"
 dependencies = [
+ "aws-lc-rs",
  "ring",
  "rustls-pki-types",
- "untrusted",
+ "untrusted 0.9.0",
 ]
 
 [[package]]
@@ -9186,7 +9219,7 @@ dependencies = [
 name = "sui-config"
 version = "0.0.0"
 dependencies = [
- "anemo 0.0.0 (git+https://github.com/mystenlabs/anemo.git?rev=845a9b5aab1f8b78fb67c0e8e1998cb2e6a4d72e)",
+ "anemo",
  "anyhow",
  "bcs",
  "clap",
@@ -9215,7 +9248,7 @@ dependencies = [
 
 [[package]]
 name = "sui-consistent-store"
-version = "1.85.0"
+version = "1.87.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -9252,7 +9285,7 @@ dependencies = [
 name = "sui-core"
 version = "0.1.0"
 dependencies = [
- "anemo 0.0.0 (git+https://github.com/mystenlabs/anemo.git?rev=845a9b5aab1f8b78fb67c0e8e1998cb2e6a4d72e)",
+ "anemo",
  "antithesis_sdk",
  "anyhow",
  "arc-swap",
@@ -9347,8 +9380,8 @@ dependencies = [
 
 [[package]]
 name = "sui-crypto"
-version = "0.4.0"
-source = "git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=ac210c6e45dd687d25afb56d3c9ce0eead24a15d#ac210c6e45dd687d25afb56d3c9ce0eead24a15d"
+version = "0.5.0"
+source = "git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=ae160388b13a0cbf36b178141a5794da08264217#ae160388b13a0cbf36b178141a5794da08264217"
 dependencies = [
  "ark-bn254",
  "ark-ff",
@@ -9363,6 +9396,7 @@ dependencies = [
  "k256 0.13.4",
  "mysten-mldsa-native-rs",
  "p256",
+ "p384",
  "rand_core 0.6.4",
  "serde",
  "serde_derive",
@@ -9374,7 +9408,7 @@ dependencies = [
 
 [[package]]
 name = "sui-display"
-version = "1.85.0"
+version = "1.87.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -9456,14 +9490,14 @@ dependencies = [
 
 [[package]]
 name = "sui-field-count"
-version = "1.85.0"
+version = "1.87.0"
 dependencies = [
  "sui-field-count-derive",
 ]
 
 [[package]]
 name = "sui-field-count-derive"
-version = "1.85.0"
+version = "1.87.0"
 dependencies = [
  "quote",
  "syn 1.0.109",
@@ -9483,7 +9517,7 @@ dependencies = [
 
 [[package]]
 name = "sui-framework-snapshot"
-version = "1.85.0"
+version = "1.87.0"
 dependencies = [
  "anyhow",
  "bcs",
@@ -9497,7 +9531,7 @@ dependencies = [
 
 [[package]]
 name = "sui-futures"
-version = "1.85.0"
+version = "1.87.0"
 dependencies = [
  "anyhow",
  "futures",
@@ -9560,7 +9594,7 @@ dependencies = [
 
 [[package]]
 name = "sui-indexer-alt-framework"
-version = "1.85.0"
+version = "1.87.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -9592,7 +9626,7 @@ dependencies = [
  "thiserror 1.0.69",
  "tokio",
  "tokio-stream",
- "tonic 0.14.6",
+ "tonic 0.14.9",
  "tower 0.5.3",
  "tracing",
  "url",
@@ -9601,7 +9635,7 @@ dependencies = [
 
 [[package]]
 name = "sui-indexer-alt-framework-store-traits"
-version = "1.85.0"
+version = "1.87.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -9611,7 +9645,7 @@ dependencies = [
 
 [[package]]
 name = "sui-indexer-alt-metrics"
-version = "1.85.0"
+version = "1.87.0"
 dependencies = [
  "anyhow",
  "axum 0.8.9",
@@ -9625,7 +9659,7 @@ dependencies = [
 
 [[package]]
 name = "sui-inverted-index"
-version = "1.85.0"
+version = "1.87.0"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -9741,7 +9775,7 @@ dependencies = [
 
 [[package]]
 name = "sui-move-build"
-version = "1.85.0"
+version = "1.87.0"
 dependencies = [
  "anyhow",
  "fastcrypto",
@@ -9771,6 +9805,7 @@ dependencies = [
  "bcs",
  "better_any",
  "fastcrypto",
+ "fastcrypto-pq",
  "fastcrypto-vdf",
  "fastcrypto-zkp",
  "indexmap 2.14.2",
@@ -9888,7 +9923,7 @@ dependencies = [
 
 [[package]]
 name = "sui-name-service"
-version = "1.85.0"
+version = "1.87.0"
 dependencies = [
  "bcs",
  "move-core-types",
@@ -9901,7 +9936,7 @@ dependencies = [
 name = "sui-network"
 version = "0.0.0"
 dependencies = [
- "anemo 0.0.0 (git+https://github.com/mystenlabs/anemo.git?rev=845a9b5aab1f8b78fb67c0e8e1998cb2e6a4d72e)",
+ "anemo",
  "anemo-build",
  "anemo-tower",
  "anyhow",
@@ -9940,7 +9975,7 @@ dependencies = [
  "tap",
  "tokio",
  "tokio-rustls",
- "tonic 0.14.6",
+ "tonic 0.14.9",
  "tonic-build",
  "tonic-health",
  "tonic-prost",
@@ -9953,9 +9988,9 @@ dependencies = [
 
 [[package]]
 name = "sui-node"
-version = "1.85.0"
+version = "1.87.0"
 dependencies = [
- "anemo 0.0.0 (git+https://github.com/mystenlabs/anemo.git?rev=845a9b5aab1f8b78fb67c0e8e1998cb2e6a4d72e)",
+ "anemo",
  "anemo-tower",
  "antithesis_sdk",
  "anyhow",
@@ -10008,7 +10043,7 @@ dependencies = [
 
 [[package]]
 name = "sui-package-alt"
-version = "1.85.0"
+version = "1.87.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -10026,7 +10061,7 @@ dependencies = [
 
 [[package]]
 name = "sui-package-management"
-version = "1.85.0"
+version = "1.87.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -10095,8 +10130,8 @@ dependencies = [
 
 [[package]]
 name = "sui-rpc"
-version = "0.4.0"
-source = "git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=ac210c6e45dd687d25afb56d3c9ce0eead24a15d#ac210c6e45dd687d25afb56d3c9ce0eead24a15d"
+version = "0.5.0"
+source = "git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=ae160388b13a0cbf36b178141a5794da08264217#ae160388b13a0cbf36b178141a5794da08264217"
 dependencies = [
  "base64 0.22.1",
  "bcs",
@@ -10115,7 +10150,7 @@ dependencies = [
  "sui-sdk-types",
  "tap",
  "tokio",
- "tonic 0.14.6",
+ "tonic 0.14.9",
  "tonic-prost",
  "tower 0.5.3",
 ]
@@ -10134,6 +10169,7 @@ dependencies = [
  "futures",
  "http",
  "itertools 0.13.0",
+ "moka",
  "move-binary-format",
  "move-core-types",
  "mysten-common",
@@ -10162,7 +10198,7 @@ dependencies = [
  "tap",
  "tokio",
  "tokio-util 0.7.19",
- "tonic 0.14.6",
+ "tonic 0.14.9",
  "tonic-health",
  "tonic-prost",
  "tonic-reflection",
@@ -10173,7 +10209,7 @@ dependencies = [
 
 [[package]]
 name = "sui-rpc-store"
-version = "1.85.0"
+version = "1.87.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -10199,7 +10235,7 @@ dependencies = [
 
 [[package]]
 name = "sui-sdk"
-version = "1.85.0"
+version = "1.87.0"
 dependencies = [
  "anyhow",
  "bcs",
@@ -10220,8 +10256,8 @@ dependencies = [
 
 [[package]]
 name = "sui-sdk-types"
-version = "0.4.0"
-source = "git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=ac210c6e45dd687d25afb56d3c9ce0eead24a15d#ac210c6e45dd687d25afb56d3c9ce0eead24a15d"
+version = "0.5.0"
+source = "git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=ae160388b13a0cbf36b178141a5794da08264217#ae160388b13a0cbf36b178141a5794da08264217"
 dependencies = [
  "base64ct",
  "bcs",
@@ -10243,7 +10279,7 @@ dependencies = [
 name = "sui-simulator"
 version = "0.7.0"
 dependencies = [
- "anemo 0.0.0 (git+https://github.com/mystenlabs/anemo.git?rev=845a9b5aab1f8b78fb67c0e8e1998cb2e6a4d72e)",
+ "anemo",
  "anemo-tower",
  "bcs",
  "fastcrypto",
@@ -10334,7 +10370,7 @@ dependencies = [
 
 [[package]]
 name = "sui-surfer"
-version = "1.85.0"
+version = "1.87.0"
 dependencies = [
  "bcs",
  "clap",
@@ -10385,7 +10421,7 @@ dependencies = [
 name = "sui-swarm-config"
 version = "0.0.0"
 dependencies = [
- "anemo 0.0.0 (git+https://github.com/mystenlabs/anemo.git?rev=845a9b5aab1f8b78fb67c0e8e1998cb2e6a4d72e)",
+ "anemo",
  "anyhow",
  "bcs",
  "consensus-config",
@@ -10441,15 +10477,16 @@ dependencies = [
  "axum-server",
  "ed25519",
  "fastcrypto",
+ "fastcrypto-pq",
  "pkcs8",
- "rcgen",
+ "rcgen 0.14.12",
  "reqwest",
  "rustls",
  "rustls-webpki",
  "tokio",
  "tokio-rustls",
  "tower-layer",
- "x509-parser",
+ "x509-parser 0.17.0",
 ]
 
 [[package]]
@@ -10484,7 +10521,7 @@ dependencies = [
 name = "sui-types"
 version = "0.1.0"
 dependencies = [
- "anemo 0.0.0 (git+https://github.com/mystenlabs/anemo.git?rev=845a9b5aab1f8b78fb67c0e8e1998cb2e6a4d72e)",
+ "anemo",
  "anyhow",
  "async-trait",
  "base64 0.21.7",
@@ -10550,10 +10587,10 @@ dependencies = [
  "sui-sdk-types",
  "tap",
  "thiserror 1.0.69",
- "tonic 0.14.6",
+ "tonic 0.14.9",
  "tracing",
  "typed-store-error",
- "x509-parser",
+ "x509-parser 0.17.0",
 ]
 
 [[package]]
@@ -10710,6 +10747,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+ "validation",
  "validator",
  "waiter",
  "workqueue",
@@ -10821,10 +10859,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -10854,7 +10892,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "230a1b821ccbd75b185820a1f1ff7b14d21da1e442e22c0863ea5f08771a8874"
 dependencies = [
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -10891,7 +10929,7 @@ dependencies = [
  "sui-test-transaction-builder",
  "sui-types",
  "tokio",
- "tonic 0.14.6",
+ "tonic 0.14.9",
  "tracing",
 ]
 
@@ -10965,7 +11003,7 @@ dependencies = [
 [[package]]
 name = "tidehunter"
 version = "0.1.0"
-source = "git+https://github.com/mystenlabs/tidehunter.git?rev=f8bc93cf6a973d31fbbe6fa7c2b643ddd8e83ddf#f8bc93cf6a973d31fbbe6fa7c2b643ddd8e83ddf"
+source = "git+https://github.com/mystenlabs/tidehunter.git?rev=5d001ceca1cfb1bd6fdf98cb8d611db11762d444#5d001ceca1cfb1bd6fdf98cb8d611db11762d444"
 dependencies = [
  "arc-swap",
  "bincode",
@@ -11114,9 +11152,9 @@ dependencies = [
 
 [[package]]
 name = "tokio-rustls"
-version = "0.26.5"
+version = "0.26.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0c85f2c3ef0b1cd58b36682f4b17aaa995f0e5db534d85692b4903abce21f67"
+checksum = "8e727b36a1a0e8b74c376ac2211e40c2c8af09fb4013c60d910495810f008e9b"
 dependencies = [
  "rustls",
  "tokio",
@@ -11288,9 +11326,9 @@ dependencies = [
 
 [[package]]
 name = "tonic"
-version = "0.14.6"
+version = "0.14.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ac2a5518c70fa84342385732db33fb3f44bc4cc748936eb5833d2df34d6445ef"
+checksum = "e2cdfc673aabd30fe8fee92e65837b644c37c5d47f0f97ae6d5e0f1237d15e1b"
 dependencies = [
  "async-trait",
  "axum 0.8.9",
@@ -11310,19 +11348,20 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tokio-stream",
+ "tokio-util 0.7.19",
  "tower 0.5.3",
  "tower-layer",
  "tower-service",
  "tracing",
  "webpki-roots",
- "zstd 0.13.3",
+ "zstd 0.14.3",
 ]
 
 [[package]]
 name = "tonic-build"
-version = "0.14.6"
+version = "0.14.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c68f61875ac5293cf72e6c8cf0158086428c82c37229e98c840878f1706b0322"
+checksum = "ac6d916d206ed7bdda1778ddff9bda43303789c258877e7bc22fb44ee5c984b4"
 dependencies = [
  "prettyplease",
  "proc-macro2",
@@ -11332,39 +11371,39 @@ dependencies = [
 
 [[package]]
 name = "tonic-health"
-version = "0.14.6"
+version = "0.14.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fcfab99db777fba2802f0dfa861d1628d1ae916fb199d29819941f139ae85082"
+checksum = "bc97d645691d64d96db1afe386d0d2918ac84ab56e2c91e153f22f6349a378cd"
 dependencies = [
  "prost 0.14.4",
  "tokio",
  "tokio-stream",
- "tonic 0.14.6",
+ "tonic 0.14.9",
  "tonic-prost",
 ]
 
 [[package]]
 name = "tonic-prost"
-version = "0.14.6"
+version = "0.14.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "50849f68853be452acf590cde0b146665b8d507b3b8af17261df47e02c209ea0"
+checksum = "eba464054e2226f182a34489b8b079bf4c6e3e7ab5fd7fc30e024f24aa92a484"
 dependencies = [
  "bytes",
  "prost 0.14.4",
- "tonic 0.14.6",
+ "tonic 0.14.9",
 ]
 
 [[package]]
 name = "tonic-reflection"
-version = "0.14.6"
+version = "0.14.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "acccd136a4bf19810a1fde9c74edc6129b42a66b44d0c1c8aaa67aeb49a146a7"
+checksum = "7eb4700e220803efd45baf3babaa1958c79adc9e0fe6fbd4422f9188d1e57d26"
 dependencies = [
  "prost 0.14.4",
  "prost-types 0.14.4",
  "tokio",
  "tokio-stream",
- "tonic 0.14.6",
+ "tonic 0.14.9",
  "tonic-prost",
 ]
 
@@ -11388,7 +11427,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tokio-stream",
- "tonic 0.14.6",
+ "tonic 0.14.9",
  "tower 0.5.3",
  "tower-layer",
  "tower-service",
@@ -11397,9 +11436,9 @@ dependencies = [
 
 [[package]]
 name = "tonic-web"
-version = "0.14.6"
+version = "0.14.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5e6a1b6319ca4b61a4c0f0c94d439c8f3ed344cca56fe0df40e1fe4be11380b"
+checksum = "323c7492987fadf7b27005a4597c977ffa51907a146621273bda37e231aff406"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -11407,7 +11446,7 @@ dependencies = [
  "http-body",
  "pin-project",
  "tokio-stream",
- "tonic 0.14.6",
+ "tonic 0.14.9",
  "tower-layer",
  "tower-service",
  "tracing",
@@ -11832,6 +11871,12 @@ checksum = "eb066959b24b5196ae73cb057f45598450d2c5f71460e98c49b738086eff9c06"
 
 [[package]]
 name = "untrusted"
+version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a156c684c91ea7d62626509bce3cb4e1d9ed5c4d978f7b4352658f96a4c26b4a"
+
+[[package]]
+name = "untrusted"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
@@ -11916,7 +11961,7 @@ dependencies = [
  "messages",
  "prost 0.14.4",
  "rand 0.8.8",
- "rcgen",
+ "rcgen 0.13.2",
  "rustls",
  "serde",
  "serde_json",
@@ -11928,7 +11973,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tokio-stream",
- "tonic 0.14.6",
+ "tonic 0.14.9",
  "tonic-build",
  "tonic-prost",
  "tower 0.5.3",
@@ -12002,9 +12047,9 @@ dependencies = [
 
 [[package]]
 name = "want"
-version = "0.3.1"
+version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bfa7760aed19e106de2c7c0b581b509f2f25d3dacaf737cb82ac61bc6d760b0e"
+checksum = "ec4cdd0dd910afe868b7ef477227d8d538b46b3075031afee8a9f2acb0a2ed0b"
 dependencies = [
  "try-lock",
 ]
@@ -12159,7 +12204,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.48.0",
 ]
 
 [[package]]
@@ -12548,6 +12593,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "x509-parser"
+version = "0.18.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d43b0f71ce057da06bc0851b23ee24f3f86190b07203dd8f567d0b706a185202"
+dependencies = [
+ "asn1-rs",
+ "aws-lc-rs",
+ "data-encoding",
+ "der-parser",
+ "lazy_static",
+ "nom 7.1.3",
+ "oid-registry",
+ "rusticata-macros",
+ "thiserror 2.0.21",
+ "time",
+]
+
+[[package]]
 name = "yaml-rust"
 version = "0.4.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -12568,6 +12631,16 @@ version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e17bb3549cc1321ae1296b9cdc2698e2b6cb1992adfa19a8c72e5b7a738f44cd"
 dependencies = [
+ "time",
+]
+
+[[package]]
+name = "yasna"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b5f6765e852b9b4dc8e2a76843e4d64d1cea8e79bcde0b6901aea8e7c7f08282"
+dependencies = [
+ "bit-vec 0.9.1",
  "time",
 ]
 

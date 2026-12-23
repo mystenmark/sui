@@ -79,7 +79,13 @@ impl ServerCertVerifier for Pinned {
 }
 
 fn client_config(public_key: [u8; 32]) -> ClientConfig {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    client_config_with(public_key, validator::tls::provider())
+}
+
+fn client_config_with(
+    public_key: [u8; 32],
+    provider: Arc<rustls::crypto::CryptoProvider>,
+) -> ClientConfig {
     let mut config = ClientConfig::builder_with_provider(provider.clone())
         .with_protocol_versions(&[&rustls::version::TLS13])
         .unwrap()
@@ -122,7 +128,14 @@ async fn connect(
     addr: SocketAddr,
     public_key: [u8; 32],
 ) -> Result<Channel, tonic::transport::Error> {
-    let connector = tokio_rustls::TlsConnector::from(Arc::new(client_config(public_key)));
+    connect_with(addr, client_config(public_key)).await
+}
+
+async fn connect_with(
+    addr: SocketAddr,
+    config: ClientConfig,
+) -> Result<Channel, tonic::transport::Error> {
+    let connector = tokio_rustls::TlsConnector::from(Arc::new(config));
     Endpoint::from_shared(format!("http://{addr}"))
         .unwrap()
         .connect_with_connector(tower::service_fn(move |_: Uri| {
@@ -144,6 +157,32 @@ async fn pinned_client_is_served() {
     let addr = serve(key).await;
     let mut client = ValidatorClient::new(connect(addr, public_key).await.unwrap());
     let health = client
+        .validator_health(RawValidatorHealthRequest {})
+        .await
+        .unwrap()
+        .into_inner();
+    assert_eq!(health, RawValidatorHealthResponse::default());
+}
+
+/// Older sui clients use ring's provider, which lacks X25519MLKEM768, with
+/// X25519 first, as sui-tls's tests configure it.
+#[tokio::test]
+async fn a_client_on_ring_is_served() {
+    let key = NetworkKey::from_bytes([7; 32]);
+    let public_key = key.public_key();
+    let addr = serve(key).await;
+    // The deprecation is for lacking post-quantum groups, which is the point.
+    #[allow(deprecated)]
+    let mut provider = rustls::crypto::ring::default_provider();
+    {
+        use rustls::crypto::ring::kx_group;
+        provider.kx_groups = vec![kx_group::X25519, kx_group::SECP256R1, kx_group::SECP384R1];
+    }
+    let provider = Arc::new(provider);
+    let channel = connect_with(addr, client_config_with(public_key, provider))
+        .await
+        .unwrap();
+    let health = ValidatorClient::new(channel)
         .validator_health(RawValidatorHealthRequest {})
         .await
         .unwrap()

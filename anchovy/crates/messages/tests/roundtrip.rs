@@ -170,6 +170,36 @@ fn multisig_with_passkey_and_mldsa65() {
     assert_eq!(build::signature::MultiSig::from(message.get()), built);
 }
 
+#[test]
+fn multisig_with_secp384r1() {
+    use build::signature::{CompressedSignature, MultiSigPublicKey, PublicKey};
+    let built = build::signature::MultiSig {
+        sigs: vec![CompressedSignature::Secp384r1([1; 96])],
+        bitmap: 0b10,
+        multisig_pk: MultiSigPublicKey {
+            pk_map: vec![
+                (PublicKey::Ed25519([2; 32]), 1),
+                (PublicKey::Secp384r1([3; 49]), 1),
+            ],
+            threshold: 1,
+        },
+    };
+    let bytes = bcs::to_bytes(&built).unwrap();
+    assert_eq!(
+        bytes.len(),
+        1 + (1 + 96) + 2 + 1 + (1 + 32 + 1) + (1 + 49 + 1) + 2
+    );
+    // The variant index of both is 6.
+    assert_eq!(bytes[1], 6);
+    assert_eq!(bytes[1 + 97 + 2 + 1 + 34], 6);
+    assert_eq!(
+        bcs::from_bytes::<build::signature::MultiSig>(&bytes).unwrap(),
+        built
+    );
+    let message = Message::<MultiSig>::parse(bytes).unwrap();
+    assert_eq!(build::signature::MultiSig::from(message.get()), built);
+}
+
 /// A submitted `Transaction` is its `SenderSignedData`'s bytes, one
 /// container deeper.
 #[test]

@@ -486,9 +486,14 @@ fn withdrawal_cases() -> Vec<(String, TransactionData)> {
         funder: recipient(),
         allowance: ObjectID::new([0x77; 32]),
     };
+    let frozen = WithdrawFrom::FrozenAddress {
+        seized_from: recipient(),
+        seize_auth: ObjectID::new([0x78; 32]),
+    };
     let mut cases = vec![];
     for (label, inputs) in [
         ("sender", vec![withdrawal(5, WithdrawFrom::Sender)]),
+        ("frozen", vec![withdrawal(5, frozen)]),
         ("sender_zero", vec![withdrawal(0, WithdrawFrom::Sender)]),
         ("sponsor", vec![withdrawal(5, WithdrawFrom::Sponsor)]),
         ("allowance", vec![withdrawal(5, allowance)]),

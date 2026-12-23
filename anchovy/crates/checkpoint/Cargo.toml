@@ -16,6 +16,7 @@ sui-protocol-config.workspace = true
 state-hasher.workspace = true
 store.workspace = true
 tokio.workspace = true
+validation.workspace = true
 validator.workspace = true
 waiter.workspace = true
 workqueue.workspace = true

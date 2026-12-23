@@ -294,7 +294,6 @@ fn signatures_are_rejected_with_the_reference_s_reasons() {
             .map(|s| s.parse::<OIDCProvider>().unwrap())
             .collect(),
         ZkLoginEnv::Test,
-        config.zklogin_circuit_mode(),
         config.verify_legacy_zklogin_address(),
         config.accept_zklogin_in_multisig(),
         config.accept_passkey_in_multisig(),
@@ -302,7 +301,8 @@ fn signatures_are_rejected_with_the_reference_s_reasons() {
         config.additional_multisig_checks(),
         config.validate_zklogin_public_identifier(),
     )
-    .with_mldsa65_in_multisig(config.mldsa65_auth());
+    .with_mldsa65_in_multisig(config.mldsa65_auth())
+    .with_secp384r1(config.secp384r1_auth());
     let context = epoch.context();
     let mut differences = vec![];
     let mut compared = 0;

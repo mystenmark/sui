@@ -7,6 +7,7 @@
 //! system state, validators or staking.
 
 use move_core_types::ident_str;
+use sui_protocol_config::ProtocolVersion;
 use sui_types::SUI_FRAMEWORK_ADDRESS;
 use sui_types::base_types::{ObjectID, SequenceNumber, SuiAddress};
 use sui_types::digests::TransactionDigest;
@@ -21,7 +22,22 @@ use crate::{Error, Reference, Result};
 /// Every genesis object, in no particular order.
 pub fn objects(execution: &Reference, allocations: &[(SuiAddress, u64)]) -> Result<Vec<Object>> {
     let genesis = TransactionDigest::genesis_marker();
-    let mut objects: Vec<Object> = sui_framework::BuiltInFramework::genesis_objects().collect();
+    // Genesis takes the version's framework snapshot, as sui's genesis builder does. Unlike
+    // sui, only the latest version falls back to the built-in framework, which v4 cannot run.
+    let version = execution.protocol_config().version;
+    let packages = match sui_framework_snapshot::load_bytecode_snapshot(version.as_u64()) {
+        Ok(packages) => packages,
+        Err(_) if version == ProtocolVersion::MAX => {
+            sui_framework::BuiltInFramework::iter_system_packages()
+                .cloned()
+                .collect()
+        }
+        Err(e) => return Err(Error::FrameworkSnapshot(format!("{version:?}: {e}"))),
+    };
+    let mut objects: Vec<Object> = packages
+        .iter()
+        .map(sui_framework::SystemPackage::genesis_object)
+        .collect();
     objects.extend(system_objects(execution, objects.clone())?);
     for (i, (owner, amount)) in allocations.iter().enumerate() {
         // Derived, not random: the same allocations make the same genesis.

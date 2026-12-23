@@ -11,7 +11,9 @@
 //!
 //! The verdict is `error`, or the `GenericSignature` variant and the length
 //! of its re-serialization (`as_ref()`), which is what the transaction size
-//! limit counts: `MultiSigLegacy:231`.
+//! limit counts: `MultiSigLegacy:231`. When the re-serialization differs from
+//! the input, its hex follows as a fourth field: it is what checkpoint
+//! contents hold.
 
 use std::fmt::Write as _;
 
@@ -27,6 +29,7 @@ use crate::hex;
 
 /// Flag, signature, key.
 const MLDSA65_LEN: usize = 1 + 3309 + 1952;
+const SECP384R1_LEN: usize = 1 + 96 + 49;
 
 /// A BCS writer, for encodings serde cannot produce (arrays over 32).
 #[derive(Default, Clone)]
@@ -66,6 +69,7 @@ fn public_key(flag: u8, key: &[u8]) -> W {
         2 => 2,
         6 => 4,
         7 => 5,
+        9 => 6,
         _ => unreachable!(),
     };
     W::default().uleb(variant).raw(key)
@@ -115,17 +119,22 @@ fn hex_bytes(s: &str) -> Vec<u8> {
 fn verdict(bytes: &[u8]) -> String {
     match GenericSignature::from_bytes(bytes) {
         Err(_) => "error".to_owned(),
-        Ok(sig) => {
-            let variant = match &sig {
-                GenericSignature::Signature(_) => "Signature",
-                GenericSignature::MultiSig(_) => "MultiSig",
-                GenericSignature::MultiSigLegacy(_) => "MultiSigLegacy",
-                GenericSignature::ZkLoginAuthenticator(_) => "ZkLoginAuthenticator",
-                GenericSignature::PasskeyAuthenticator(_) => "PasskeyAuthenticator",
-            };
-            format!("{variant}:{}", sig.as_ref().len())
+        Ok(sig) if sig.as_ref() != bytes => {
+            format!("{} {}", variant_and_len(&sig), hex(sig.as_ref()))
         }
+        Ok(sig) => variant_and_len(&sig),
     }
+}
+
+fn variant_and_len(sig: &GenericSignature) -> String {
+    let variant = match sig {
+        GenericSignature::Signature(_) => "Signature",
+        GenericSignature::MultiSig(_) => "MultiSig",
+        GenericSignature::MultiSigLegacy(_) => "MultiSigLegacy",
+        GenericSignature::ZkLoginAuthenticator(_) => "ZkLoginAuthenticator",
+        GenericSignature::PasskeyAuthenticator(_) => "PasskeyAuthenticator",
+    };
+    format!("{variant}:{}", sig.as_ref().len())
 }
 
 pub fn vectors() -> String {
@@ -150,6 +159,10 @@ pub fn vectors() -> String {
     };
     let (_, k1): (_, Secp256k1KeyPair) = get_key_pair_from_rng(&mut rng);
     let (_, r1): (_, Secp256r1KeyPair) = get_key_pair_from_rng(&mut rng);
+    // Legacy keys accept SEC1's uncompressed and hybrid forms, and the
+    // reference re-encodes them compressed.
+    let k1_uncompressed = k1.public().pubkey.serialize_uncompressed().to_vec();
+    let r1_uncompressed = r1.public().pubkey.to_encoded_point(false).as_bytes().to_vec();
     let k1 = k1.public().as_bytes().to_vec();
     let r1 = r1.public().as_bytes().to_vec();
     let ed = ed();
@@ -337,6 +350,40 @@ pub fn vectors() -> String {
         legacy(&[compressed(0)], &roaring(&[0]), &keys, 4),
     );
     add("legacy_no_sigs", legacy(&[], &roaring(&[0]), &keys, 1));
+    let mut k1_hybrid = k1_uncompressed.clone();
+    k1_hybrid[0] = 6 + (k1_uncompressed[64] & 1);
+    let mut k1_hybrid_wrong_parity = k1_hybrid.clone();
+    k1_hybrid_wrong_parity[0] ^= 1;
+    for (label, flag, key) in [
+        ("k1_uncompressed", 1, &k1_uncompressed),
+        ("k1_hybrid", 1, &k1_hybrid),
+        ("k1_hybrid_wrong_parity", 1, &k1_hybrid_wrong_parity),
+        ("r1_uncompressed", 2, &r1_uncompressed),
+        ("passkey_uncompressed", 6, &r1_uncompressed),
+    ] {
+        add(
+            &format!("legacy_{label}"),
+            legacy(
+                &[compressed(0)],
+                &roaring(&[1]),
+                &[(b64(0, &ed), 1), (b64(flag, key), 1)],
+                1,
+            ),
+        );
+    }
+    add(
+        "legacy_uncompressed_and_bitmap_trailing",
+        legacy(
+            &[compressed(1)],
+            &garbage,
+            &[
+                (b64(1, &k1_uncompressed), 1),
+                (b64(2, &r1_uncompressed), 1),
+                (b64(6, &r1_uncompressed), 1),
+            ],
+            1,
+        ),
+    );
     let many: Vec<u32> = (0..151).collect();
     add(
         "legacy_bitmap_151",
@@ -783,6 +830,73 @@ pub fn vectors() -> String {
             1,
         ),
     );
+
+    // Secp384r1: simple signatures, keys and signatures in the new format
+    // parse on their lengths alone; legacy keys must be compressed points.
+    for len in [SECP384R1_LEN - 1, SECP384R1_LEN, SECP384R1_LEN + 1] {
+        let mut b = vec![9];
+        b.resize(len, 0x33);
+        add(&format!("simple_9_{len}"), b);
+    }
+    let mut p384_sig = vec![9];
+    p384_sig.resize(SECP384R1_LEN, 0x33);
+    add("zklogin_sig_secp384r1", zk(&base, &p384_sig));
+    add(
+        "zklogin_sig_secp384r1_short",
+        zk(&base, &p384_sig[..SECP384R1_LEN - 1]),
+    );
+    let p384_pk = public_key(9, &[0x99; 49]);
+    let p384_compressed = W::default().uleb(6).raw(&[0x66; 96]);
+    add(
+        "multisig_secp384r1",
+        multisig(
+            &[p384_compressed],
+            0b1,
+            &[(p384_pk.clone(), 1), (pk(2), 1)],
+            1,
+        ),
+    );
+    add(
+        "multisig_secp384r1_member",
+        multisig(&[compressed(0)], 0b10, &[(p384_pk, 1), (pk(2), 1)], 1),
+    );
+    add(
+        "multisig_secp384r1_short_sig",
+        multisig(&[W::default().uleb(6).raw(&[0x66; 95])], 0b1, &two, 1),
+    );
+    let p384_key = {
+        let (_, kp): (_, fastcrypto::secp384r1::Secp384r1KeyPair) =
+            get_key_pair_from_rng(&mut StdRng::from_seed([5; 32]));
+        kp.public().as_bytes().to_vec()
+    };
+    add(
+        "legacy_secp384r1",
+        legacy(
+            &[compressed(0)],
+            &roaring(&[1]),
+            &[(b64(9, &p384_key), 1), (b64(0, &ed), 1)],
+            1,
+        ),
+    );
+    let mut off_curve = p384_key.clone();
+    off_curve[1..].fill(0xff);
+    let mut uncompressed_tag = p384_key.clone();
+    uncompressed_tag[0] = 4;
+    for (label, key) in [
+        ("bad_point", off_curve),
+        ("uncompressed_tag", uncompressed_tag),
+        ("short_key", p384_key[..48].to_vec()),
+    ] {
+        add(
+            &format!("legacy_secp384r1_{label}"),
+            legacy(
+                &[compressed(0)],
+                &roaring(&[1]),
+                &[(b64(9, &key), 1), (b64(0, &ed), 1)],
+                1,
+            ),
+        );
+    }
 
     // A real single signature, for the length only.
     let (_, kp): (_, SuiKeyPair) = {

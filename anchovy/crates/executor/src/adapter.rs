@@ -66,6 +66,7 @@ pub fn vm_config(protocol_config: &ProtocolConfig) -> VMConfig {
         max_type_to_layout_nodes: protocol_config.max_type_to_layout_nodes_as_option(),
         layout_node_cost: None,
         layout_node_cost_large_layout_threshold: None,
+        type_instantiation_charge_threshold: None,
         variant_nodes: protocol_config.variant_nodes(),
         deprecate_global_storage_ops_during_deserialization: protocol_config
             .deprecate_global_storage_ops_during_deserialization(),

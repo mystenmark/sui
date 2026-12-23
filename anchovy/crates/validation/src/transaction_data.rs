@@ -159,6 +159,10 @@ fn check_funds_withdrawals(
                 ));
             }
             WithdrawFrom::FrozenAddress { .. } => {
+                if !config.enable_coin_regulation() {
+                    return Err(unsupported("Frozen address withdrawals are not enabled"));
+                }
+                // No version anchovy runs enables coin regulation.
                 return Err(invalid_reservation(
                     "Frozen address withdrawals are not yet supported",
                 ));

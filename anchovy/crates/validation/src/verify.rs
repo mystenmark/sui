@@ -16,18 +16,22 @@ use fastcrypto::ed25519::{Ed25519PublicKey, Ed25519Signature};
 use fastcrypto::hash::{HashFunction, Sha256};
 use fastcrypto::secp256k1::{Secp256k1PublicKey, Secp256k1Signature};
 use fastcrypto::secp256r1::{Secp256r1PublicKey, Secp256r1Signature};
+use fastcrypto::secp384r1::{Secp384r1PublicKey, Secp384r1Signature};
 use fastcrypto::traits::{ToFromBytes, VerifyingKey};
 use fastcrypto_pq::mldsa65::{MLDSA65PublicKey, MLDSA65Signature};
 use fastcrypto_zkp::bn254::zk_login::OIDCProvider;
 /// The JWK types a [`Verifier`] is built from.
 pub use fastcrypto_zkp::bn254::zk_login::{JWK, JwkId};
-use fastcrypto_zkp::bn254::zk_login_api::{ZkLoginCircuitMode, ZkLoginEnv};
+use fastcrypto_zkp::bn254::zk_login_api::ZkLoginEnv;
 use messages::base::SuiAddress;
 use messages::signature::{CompressedSignature, MultiSig, PublicKey};
 use messages::transaction::{SenderSignedData, TransactionKind, TxState};
 use sui_protocol_config::{Chain, ProtocolConfig};
 
-use crate::signature::{MLDSA65_SIG_LEN, ParsedSignature, Passkey, ZkLoginAuthenticator, zklogin};
+use crate::sender_signed::uses_secp384r1;
+use crate::signature::{
+    MLDSA65_SIG_LEN, ParsedSignature, Passkey, SECP384R1_SIG_LEN, ZkLoginAuthenticator, zklogin,
+};
 use crate::{Error, SuiErrorKind};
 
 /// What verification needs from the epoch, as the reference's
@@ -38,12 +42,15 @@ pub struct Verifier {
     jwks: imbl::HashMap<JwkId, JWK>,
     supported_providers: Vec<OIDCProvider>,
     zk_login_env: ZkLoginEnv,
-    circuit_mode: ZkLoginCircuitMode,
     verify_legacy_zklogin_address: bool,
     accept_zklogin_in_multisig: bool,
     accept_passkey_in_multisig: bool,
-    /// `mldsa65_auth`, which also gates simple ML-DSA-65 signatures.
+    /// The field is `mldsa65_auth`, which also gates simple ML-DSA-65
+    /// signatures.
     accept_mldsa65_in_multisig: bool,
+    /// The field is `secp384r1_auth`, which gates simple signatures and
+    /// multisig members.
+    accept_secp384r1: bool,
     zklogin_max_epoch_upper_bound_delta: Option<u64>,
     additional_multisig_checks: bool,
     validate_zklogin_public_identifier: bool,
@@ -70,16 +77,11 @@ impl Verifier {
                 Chain::Mainnet | Chain::Testnet => ZkLoginEnv::Prod,
                 Chain::Unknown => ZkLoginEnv::Test,
             },
-            circuit_mode: match config.zklogin_circuit_mode() {
-                0 => ZkLoginCircuitMode::V1Only,
-                1 => ZkLoginCircuitMode::Both,
-                2 => ZkLoginCircuitMode::V2Only,
-                mode => panic!("unknown zkLogin circuit mode {mode}"),
-            },
             verify_legacy_zklogin_address: config.verify_legacy_zklogin_address(),
             accept_zklogin_in_multisig: config.accept_zklogin_in_multisig(),
             accept_passkey_in_multisig: config.accept_passkey_in_multisig(),
             accept_mldsa65_in_multisig: config.mldsa65_auth(),
+            accept_secp384r1: config.secp384r1_auth(),
             zklogin_max_epoch_upper_bound_delta: config.zklogin_max_epoch_upper_bound_delta(),
             additional_multisig_checks: config.additional_multisig_checks(),
             validate_zklogin_public_identifier: config.validate_zklogin_public_identifier(),
@@ -335,7 +337,7 @@ fn signer_mapping<'b>(
     };
     for (i, sig) in signatures.iter().enumerate() {
         if verifier.verify_legacy_zklogin_address
-            && let ParsedSignature::ZkLogin(bytes) = sig
+            && let ParsedSignature::ZkLogin { bytes, .. } = sig
         {
             let zk = zklogin(&bytes[1..]).expect("parsed before");
             insert(zklogin_padded_address(&zk.inputs), i, None);
@@ -383,15 +385,15 @@ fn signer_address(
             (SuiAddress(blake2b(&[&[7], simple_parts(bytes).2])), None)
         }
         ParsedSignature::Simple(bytes) => {
-            let key = SimpleKey::parse(bytes[0], &bytes[65..])
-                .ok_or_else(|| invalid("cannot parse public key"))?;
+            let key = SimpleKey::parse(bytes[0], simple_parts(bytes).2)
+                .ok_or_else(|| invalid("Cannot parse pubkey"))?;
             let address = SuiAddress(blake2b(&[&[bytes[0]], key.as_bytes()]));
             (address, Some(key))
         }
         ParsedSignature::MultiSig(m) | ParsedSignature::MultiSigLegacy { multisig: m, .. } => {
             (multisig_address(m), None)
         }
-        ParsedSignature::ZkLogin(bytes) => {
+        ParsedSignature::ZkLogin { bytes, .. } => {
             let zk = zklogin(&bytes[1..]).expect("parsed before");
             (zklogin_address(&zk.inputs), None)
         }
@@ -406,6 +408,7 @@ enum SimpleKey {
     Ed25519(Ed25519PublicKey),
     Secp256k1(Secp256k1PublicKey),
     Secp256r1(Secp256r1PublicKey),
+    Secp384r1(Secp384r1PublicKey),
 }
 
 impl SimpleKey {
@@ -414,6 +417,7 @@ impl SimpleKey {
             0 => SimpleKey::Ed25519(Ed25519PublicKey::from_bytes(key).ok()?),
             1 => SimpleKey::Secp256k1(Secp256k1PublicKey::from_bytes(key).ok()?),
             2 => SimpleKey::Secp256r1(Secp256r1PublicKey::from_bytes(key).ok()?),
+            9 => SimpleKey::Secp384r1(Secp384r1PublicKey::from_bytes(key).ok()?),
             _ => return None,
         })
     }
@@ -424,6 +428,7 @@ impl SimpleKey {
             SimpleKey::Ed25519(k) => k.as_bytes(),
             SimpleKey::Secp256k1(k) => k.as_bytes(),
             SimpleKey::Secp256r1(k) => k.as_bytes(),
+            SimpleKey::Secp384r1(k) => k.as_bytes(),
         }
     }
 }
@@ -447,6 +452,7 @@ fn key_flag_and_bytes<'k>(pk: &PublicKey<'k>) -> (u8, &'k [u8]) {
         PublicKey::ZkLogin(k) => (5, k),
         PublicKey::Passkey(k) => (6, &k[..]),
         PublicKey::MLDSA65(k) => (7, &k[..]),
+        PublicKey::Secp384r1(k) => (9, &k[..]),
     }
 }
 
@@ -505,6 +511,9 @@ fn verify_authenticator(
             if bytes[0] == 7 && !verifier.accept_mldsa65_in_multisig {
                 return Err(invalid("ML-DSA-65 signatures not supported"));
             }
+            if bytes[0] == 9 && !verifier.accept_secp384r1 {
+                return Err(invalid("secp384r1 signatures not supported"));
+            }
             verify_simple(bytes, Some(author), digest, key)
         }
         ParsedSignature::MultiSig(m) | ParsedSignature::MultiSigLegacy { multisig: m, .. } => {
@@ -522,9 +531,16 @@ fn verify_authenticator(
             for zk in zklogins() {
                 zklogin_epoch(&zk?, epoch, verifier)?;
             }
+            // The legacy format rejects Secp384r1 whatever the protocol
+            // allows.
+            if matches!(sig, ParsedSignature::MultiSigLegacy { .. }) && uses_secp384r1(m) {
+                return Err(invalid(
+                    "secp384r1 multisig members are not supported in the legacy multisig format",
+                ));
+            }
             verify_multisig(m, author, digest, verifier)
         }
-        ParsedSignature::ZkLogin(bytes) => {
+        ParsedSignature::ZkLogin { bytes, .. } => {
             let zk = zklogin(&bytes[1..]).expect("parsed before");
             zklogin_epoch(&zk, epoch, verifier)?;
             verify_zklogin(&zk, author, digest, verifier)
@@ -585,13 +601,18 @@ fn verify_simple(
         0 => check!(Ed25519, Ed25519PublicKey, Ed25519Signature),
         1 => check!(Secp256k1, Secp256k1PublicKey, Secp256k1Signature),
         2 => check!(Secp256r1, Secp256r1PublicKey, Secp256r1Signature),
+        9 => check!(Secp384r1, Secp384r1PublicKey, Secp384r1Signature),
         _ => check!(unparsed MLDSA65PublicKey, MLDSA65Signature),
     }
 }
 
 /// A simple signature's flag, signature and key.
 fn simple_parts(bytes: &[u8]) -> (u8, &[u8], &[u8]) {
-    let sig_len = if bytes[0] == 7 { MLDSA65_SIG_LEN } else { 64 };
+    let sig_len = match bytes[0] {
+        7 => MLDSA65_SIG_LEN,
+        9 => SECP384R1_SIG_LEN,
+        _ => 64,
+    };
     let (sig, pk) = bytes[1..].split_at(sig_len);
     (bytes[0], sig, pk)
 }
@@ -635,6 +656,23 @@ fn verify_multisig(
             .any(|(k, _)| matches!(k, PublicKey::MLDSA65(_)))
     {
         return Err(invalid("ML-DSA-65 member not supported inside multisig"));
+    }
+    if !verifier.accept_secp384r1 && uses_secp384r1(m) {
+        return Err(invalid("secp384r1 member not supported inside multisig"));
+    }
+    // zkLogin never accepts a Secp384r1 ephemeral key, whatever the
+    // protocol allows. This checks signatures past the bitmap's set bits
+    // too, which older binaries also fail to parse.
+    let zklogin_with_secp384r1 = m.sigs.iter().any(|s| match s {
+        CompressedSignature::ZkLogin(z) => {
+            parse_nested_zklogin(z).is_ok_and(|zk| zk.user_signature[0] == 9)
+        }
+        _ => false,
+    });
+    if zklogin_with_secp384r1 {
+        return Err(invalid(
+            "zkLogin sig with a secp384r1 ephemeral key not supported inside multisig",
+        ));
     }
 
     // Signatures pair with the bitmap's set bits in order. The reference
@@ -695,6 +733,12 @@ fn verify_multisig(
                     return Err(mismatch());
                 }
                 verify_raw::<MLDSA65PublicKey>("mldsa65", pk_bytes, &s[..], digest)?
+            }
+            CompressedSignature::Secp384r1(s) => {
+                if !scheme_matches(9) {
+                    return Err(mismatch());
+                }
+                verify_raw::<Secp384r1PublicKey>("secp384r1", pk_bytes, &s[..], digest)?
             }
             // The reference checks no scheme here.
             CompressedSignature::Passkey(p) => {
@@ -832,23 +876,27 @@ fn verify_zklogin(
         }
     }
     // zkLogin is classical, so its ephemeral key is too.
-    if zk.user_signature[0] == 7 {
-        return Err(invalid(
-            "zkLogin ephemeral signature scheme not supported: mldsa65",
-        ));
+    let unsupported = match zk.user_signature[0] {
+        7 => Some("mldsa65"),
+        9 => Some("secp384r1"),
+        _ => None,
+    };
+    if let Some(scheme) = unsupported {
+        return Err(invalid(format!(
+            "zkLogin ephemeral signature scheme not supported: {scheme}"
+        )));
     }
     verify_simple(&zk.user_signature, None, digest, None)?;
 
     let mut extended_pk = Vec::with_capacity(34);
     extended_pk.push(zk.user_signature[0]);
     extended_pk.extend_from_slice(&zk.user_signature[65..]);
-    fastcrypto_zkp::bn254::zk_login_api::verify_zk_login(
+    fastcrypto_zkp::bn254::zk_login_api::verify_zk_login_v1(
         &zk.inputs,
         zk.max_epoch,
         &extended_pk,
         &verifier.jwks,
         &verifier.zk_login_env,
-        verifier.circuit_mode,
     )
     .map_err(|e| invalid(format!("Signature is not valid: {e}")))
 }

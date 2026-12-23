@@ -20,6 +20,7 @@ pub enum SignatureScheme {
     ZkLogin = 5,
     Passkey = 6,
     MLDSA65 = 7,
+    Secp384r1 = 9,
 }
 
 impl SignatureScheme {
@@ -33,6 +34,7 @@ impl SignatureScheme {
             5 => SignatureScheme::ZkLogin,
             6 => SignatureScheme::Passkey,
             7 => SignatureScheme::MLDSA65,
+            9 => SignatureScheme::Secp384r1,
             _ => return None,
         })
     }
@@ -48,6 +50,7 @@ pub enum CompressedSignature<'a> {
     ZkLogin(&'a [u8]),
     Passkey(&'a [u8]),
     MLDSA65(&'a [u8; 3309]),
+    Secp384r1(&'a [u8; 96]),
 }
 
 impl<'a> CompressedSignature<'a> {
@@ -62,6 +65,7 @@ impl<'a> CompressedSignature<'a> {
             3 => CompressedSignature::ZkLogin(r.byte_vec()?),
             4 => CompressedSignature::Passkey(r.byte_vec()?),
             5 => CompressedSignature::MLDSA65(r.array()?),
+            6 => CompressedSignature::Secp384r1(r.array()?),
             tag => {
                 return Err(ParseError::UnknownVariant {
                     ty: "CompressedSignature",
@@ -80,6 +84,7 @@ pub enum PublicKey<'a> {
     ZkLogin(&'a [u8]),
     Passkey(&'a [u8; 33]),
     MLDSA65(&'a [u8; 1952]),
+    Secp384r1(&'a [u8; 49]),
 }
 
 impl<'a> PublicKey<'a> {
@@ -91,6 +96,7 @@ impl<'a> PublicKey<'a> {
             3 => PublicKey::ZkLogin(r.byte_vec()?),
             4 => PublicKey::Passkey(r.array()?),
             5 => PublicKey::MLDSA65(r.array()?),
+            6 => PublicKey::Secp384r1(r.array()?),
             tag => {
                 return Err(ParseError::UnknownVariant {
                     ty: "PublicKey",

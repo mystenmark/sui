@@ -33,6 +33,7 @@ pub enum CompressedSignature {
     ZkLogin(ZkLoginAuthenticatorAsBytes),
     Passkey(#[serde(with = "serde_bytes")] Vec<u8>),
     MLDSA65(#[serde(with = "super::byte_array")] [u8; 3309]),
+    Secp384r1(#[serde(with = "super::byte_array")] [u8; 96]),
 }
 
 /// sui's format snapshot omits `Passkey`, which it never samples.
@@ -45,6 +46,7 @@ pub enum PublicKey {
     ZkLogin(ZkLoginPublicIdentifier),
     Passkey(#[serde(with = "super::byte_array")] [u8; 33]),
     MLDSA65(#[serde(with = "super::byte_array")] [u8; 1952]),
+    Secp384r1(#[serde(with = "super::byte_array")] [u8; 49]),
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -97,6 +99,7 @@ impl From<&view::CompressedSignature<'_>> for CompressedSignature {
                 CompressedSignature::Passkey(bytes.to_vec())
             }
             view::CompressedSignature::MLDSA65(bytes) => CompressedSignature::MLDSA65(**bytes),
+            view::CompressedSignature::Secp384r1(bytes) => CompressedSignature::Secp384r1(**bytes),
         }
     }
 }
@@ -112,6 +115,7 @@ impl From<&view::PublicKey<'_>> for PublicKey {
             }
             view::PublicKey::Passkey(bytes) => PublicKey::Passkey(**bytes),
             view::PublicKey::MLDSA65(bytes) => PublicKey::MLDSA65(**bytes),
+            view::PublicKey::Secp384r1(bytes) => PublicKey::Secp384r1(**bytes),
         }
     }
 }

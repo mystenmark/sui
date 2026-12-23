@@ -53,6 +53,8 @@ pub enum Error {
     Native(String),
     /// An input the input checks found is gone, read by anchovy's executor.
     MissingNative(messages::base::ObjectId),
+    /// The protocol version's framework snapshot does not load.
+    FrameworkSnapshot(String),
 }
 
 impl From<store::Error> for Error {
