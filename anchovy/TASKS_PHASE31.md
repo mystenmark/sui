@@ -61,6 +61,9 @@ up to 142 are unchanged, so the versions anchovy runs mean what they did.
   #28942), `gasless_max_signatures_size_bytes` (148, #28859: signatures and
   data limited separately), frozen address withdrawals with coin regulation on
   (146, SeizeAuth checks).
+- Measure the checkpoint builder's zkLogin re-parse (one parse per zkLogin
+  signature per checkpoint) under a zkLogin-heavy load; keep the canonical
+  bytes from validation if it matters.
 - The consensus transaction pool: not planned yet.
 - Post-quantum TLS for consensus: anchovy passes `tls_pq_auth` and
   `tls_pq_auth_only` but has no post-quantum network key. No version anchovy
