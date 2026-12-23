@@ -51,6 +51,12 @@ up to 142 are unchanged, so the versions anchovy runs mean what they did.
   serve the certified bytes, so only a byzantine peer is refused.
 - Execution v5 (protocol 143 on): needed to follow sui past 142, and to run
   the upgrade test again.
+- Next phase, first: checkpoint contents list the signatures of the stored
+  copy of each transaction, which is a state-sync peer's copy when the synced
+  path executed it first; sui lists the consensus copy. A byzantine peer can
+  swap in another well-formed signature and make a lagging anchovy fork-panic.
+  Carry the consensus copy's signatures (through the alias claim) with the
+  executed effects instead.
 - Next phase: votes do not verify `CheckpointSignatureV2` (epoch, membership,
   BLS) as sui's `batch_verify_checkpoints` does, so a byzantine proposer's
   bad checkpoint signature is accepted by anchovy and rejected by sui.
